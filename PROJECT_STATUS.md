@@ -55,16 +55,17 @@ _Last updated: 2026-11-04_
 
 ## Current blockers
 
-- **MSFS 2024 SDK not installed.** Required for live SimConnect data and the EFB package.
-  Workaround in place: all telemetry consumers run against a mock telemetry source.
-  To install: start MSFS 2024 → Options → General → Developers → Developer Mode ON →
-  Help menu → SDK Installer, or download from the official flightsimulator.com SDK page.
+- None. The MSFS 2024 SDK is installed (`C:\MSFS 2024 SDK`, v1.7.3) and live SimConnect
+  telemetry is verified working end-to-end (sim → desktop → OBS overlay).
 
 ## Known SDK limitations (recorded, to verify)
 
-- The managed SimConnect wrapper (`Microsoft.FlightSimulator.SimConnect`) targets
-  .NET Framework; compatibility with .NET 10 must be verified. If incompatible, a small
-  bridge process with local IPC will isolate SimConnect (per spec §3).
+- ~~The managed SimConnect wrapper targets .NET Framework; compatibility with .NET 10 must
+  be verified.~~ **VERIFIED 2026-11-04: the MSFS 2024 SDK 1.7.3 managed wrapper
+  (v12.2.0.0, x64) works directly under .NET 10 — live telemetry confirmed with a real
+  C172SP session. No bridge process needed.** Note: the wrapper must be referenced
+  directly by the executable project so it appears in the host `deps.json`
+  (transitively copied raw references are not resolvable and crash at first use).
 - The SimConnect Camera API is beta and drives a dedicated add-on camera, not necessarily
   the user's saved camera slots (spec §12). Camera switching is not promised until validated.
 - EFB embedded browser environment must not be assumed to have unrestricted filesystem or

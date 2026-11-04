@@ -17,4 +17,13 @@
     <ProjectReference Include="..\LocalServer\FlightStudio.LocalServer.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Referenced directly so the runtime host lists the SimConnect managed wrapper
+         in FlightStudio.deps.json (transitive raw references are copied but not
+         resolvable, which crashed the app on first SimConnect use). -->
+    <Reference Include="Microsoft.FlightSimulator.SimConnect">
+      <HintPath>..\SimConnectAdapter\libs\Microsoft.FlightSimulator.SimConnect.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
 </Project>

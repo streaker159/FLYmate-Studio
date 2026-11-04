@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using FlightStudio.Core.Simulator;
 using FlightStudio.Core.Telemetry;
@@ -57,13 +58,31 @@ public sealed class SimConnectClient : ISimulatorClient
         _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         SetState(SimulatorConnectionState.Connecting);
 
-        _thread = new Thread(() => RunLoop(_cts.Token))
+        _thread = new Thread(() => SafeRun(_cts.Token))
         {
             IsBackground = true,
             Name = "SimConnect",
         };
         _thread.Start();
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Outer guard: any failure in the SimConnect loop (including assembly-load
+    /// failures while JIT-compiling <see cref="RunLoop"/>) must surface as a
+    /// Failed state with a message — never crash the whole application.
+    /// </summary>
+    private void SafeRun(CancellationToken token)
+    {
+        try
+        {
+            RunLoop(token);
+        }
+        catch (Exception ex)
+        {
+            LastError = $"SimConnect could not start: {ex.Message}";
+            SetState(SimulatorConnectionState.Failed);
+        }
     }
 
     public Task StopAsync()
@@ -94,6 +113,7 @@ public sealed class SimConnectClient : ISimulatorClient
 
     // ----- Dedicated SimConnect thread -----
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private void RunLoop(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
