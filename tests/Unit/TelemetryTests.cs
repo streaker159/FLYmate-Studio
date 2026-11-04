@@ -83,4 +83,21 @@ public class MockSimulatorClientTests
         Assert.True(s.GroundSpeedKnots.Value > 300);
         Assert.False(s.GearDown.Value);
     }
+
+    [Fact]
+    public void MockFlightProgressIsMonotonicAndBounded()
+    {
+        var before = MockSimulatorClient.BuildSnapshot(10, DateTimeOffset.UtcNow);
+        var mid = MockSimulatorClient.BuildSnapshot(300, DateTimeOffset.UtcNow);
+        var after = MockSimulatorClient.BuildSnapshot(580, DateTimeOffset.UtcNow);
+
+        Assert.Equal(0, before.FlightProgressPercent.Value);
+        Assert.InRange(mid.FlightProgressPercent.Value, 1, 99);
+        Assert.Equal(100, after.FlightProgressPercent.Value);
+
+        Assert.Equal(FieldAvailability.Calculated, mid.FlightProgressPercent.Availability);
+        Assert.True(mid.DistanceRemainingNm.Value > 0);
+        Assert.True(mid.EteMinutes.Value > 0);
+        Assert.Equal(0, after.EteMinutes.Value);
+    }
 }

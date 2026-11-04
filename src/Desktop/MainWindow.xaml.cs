@@ -1,7 +1,9 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using FlightStudio.Core.FlightPhases;
+using FlightStudio.Core.Overlays;
 using FlightStudio.Core.Simulator;
 using FlightStudio.Core.Telemetry;
 using FlightStudio.LocalServer;
@@ -11,15 +13,53 @@ namespace FlightStudio.Desktop;
 
 public partial class MainWindow : Window
 {
-    private readonly OverlayServer _overlayServer = new();
+    private readonly OverlayConfigStore _configStore = new();
+    private readonly OverlayServer _overlayServer;
     private readonly FlightPhaseEngine _phaseEngine = new();
     private ISimulatorClient? _client;
     private bool _viewerControlsEnabled = true;
 
+    // Overlay Studio state
+    private OverlayConfig? _selOverlay;
+    private PanelConfig? _selPanel;
+    private bool _suppressUi;
+
+    private static readonly (string Label, int W, int H)[] SizePresets =
+    [
+        ("1920 × 1080 (Full HD)", 1920, 1080),
+        ("2560 × 1440 (QHD)", 2560, 1440),
+        ("3840 × 2160 (4K)", 3840, 2160),
+    ];
+
+    private static readonly (string Label, PanelAnchor Anchor)[] AnchorOptions =
+    [
+        ("Top left", PanelAnchor.TopLeft),
+        ("Top centre", PanelAnchor.TopCenter),
+        ("Top right", PanelAnchor.TopRight),
+        ("Middle left", PanelAnchor.MiddleLeft),
+        ("Centre", PanelAnchor.MiddleCenter),
+        ("Middle right", PanelAnchor.MiddleRight),
+        ("Bottom left", PanelAnchor.BottomLeft),
+        ("Bottom centre", PanelAnchor.BottomCenter),
+        ("Bottom right", PanelAnchor.BottomRight),
+    ];
+
+    private static readonly string[] ColorPalette =
+    [
+        "#FFFFFF", "#EAF1FF", "#8FA8CC", "#0C1018", "#000000",
+        "#F25F5F", "#F2B04F", "#F7E34F", "#4FD58A", "#4FC9F7",
+        "#4F8DF7", "#B14FF7", "#F74FD0",
+    ];
+
     public MainWindow()
     {
         InitializeComponent();
+        _overlayServer = new OverlayServer(_configStore);
         _overlayServer.StateChanged += (_, _) => Dispatcher.BeginInvoke(UpdateOverlayStatus);
+
+        InitStudioCombos();
+        LoadOverlayList();
+
         Loaded += OnLoaded;
         Closed += async (_, _) =>
         {
@@ -166,7 +206,7 @@ public partial class MainWindow : Window
             : (Brush)FindResource("Brush.Warn");
     }
 
-    // ----- UI updates -----
+    // ----- Dashboard UI updates -----
 
     private void UpdateSimStatus(SimulatorConnectionState state, string? sourceName)
     {
@@ -216,10 +256,11 @@ public partial class MainWindow : Window
             ? (Brush)FindResource("Brush.Good")
             : (Brush)FindResource("Brush.TextMuted");
         OverlayClientsText.Text = running
-            ? $"{_overlayServer.FullOverlayUrl}   •   {_overlayServer.ConnectedClientCount} client(s)"
+            ? $"{_configStore.Overlays.Count} overlay(s)   •   {_overlayServer.ConnectedClientCount} connected client(s)"
             : string.Empty;
         OverlayToggleButton.Content = running ? "Stop Overlay Server" : "Start Overlay Server";
         CopyUrlButton.IsEnabled = running;
+        UpdateStudioUrl();
     }
 
     private static string Format(TelemetryValue<double> v, string format) =>
@@ -234,4 +275,564 @@ public partial class MainWindow : Window
         FlightPhase.TaxiIn => "Taxi in",
         _ => phase.ToString(),
     };
+
+    // ================= OVERLAY STUDIO =================
+
+    private void InitStudioCombos()
+    {
+        foreach (var (label, _, _) in SizePresets)
+        {
+            SizePresetCombo.Items.Add(label);
+        }
+
+        SizePresetCombo.Items.Add("Custom");
+
+        foreach (var (label, _) in AnchorOptions)
+        {
+            AnchorCombo.Items.Add(label);
+        }
+
+        OrientationCombo.Items.Add("Horizontal");
+        OrientationCombo.Items.Add("Vertical");
+    }
+
+    private void LoadOverlayList(string? selectId = null)
+    {
+        _suppressUi = true;
+        OverlayList.Items.Clear();
+
+        foreach (var overlay in _configStore.Overlays)
+        {
+            OverlayList.Items.Add(new ListBoxItem { Content = overlay.Name, Tag = overlay });
+        }
+
+        _suppressUi = false;
+
+        if (OverlayList.Items.Count > 0)
+        {
+            int index = 0;
+            if (selectId is not null)
+            {
+                for (int i = 0; i < OverlayList.Items.Count; i++)
+                {
+                    if (((OverlayConfig)((ListBoxItem)OverlayList.Items[i]).Tag).Id == selectId)
+                    {
+                        index = i;
+                        break;
+                    }
+                }
+            }
+
+            OverlayList.SelectedIndex = index;
+        }
+        else
+        {
+            _selOverlay = null;
+            EditorRoot.IsEnabled = false;
+        }
+    }
+
+    private void OnOverlaySelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi || OverlayList.SelectedItem is not ListBoxItem item)
+        {
+            return;
+        }
+
+        _selOverlay = (OverlayConfig)item.Tag;
+        EditorRoot.IsEnabled = true;
+        LoadOverlayEditor();
+    }
+
+    private void LoadOverlayEditor()
+    {
+        if (_selOverlay is null)
+        {
+            return;
+        }
+
+        _suppressUi = true;
+        OverlayNameBox.Text = _selOverlay.Name;
+        WidthBox.Text = _selOverlay.Width.ToString();
+        HeightBox.Text = _selOverlay.Height.ToString();
+        SyncSizePreset();
+        UpdateStudioUrl();
+
+        PanelList.Items.Clear();
+        foreach (var panel in _selOverlay.Panels)
+        {
+            PanelList.Items.Add(new ListBoxItem { Content = panel.Name, Tag = panel });
+        }
+
+        _suppressUi = false;
+
+        if (PanelList.Items.Count > 0)
+        {
+            PanelList.SelectedIndex = 0;
+        }
+        else
+        {
+            _selPanel = null;
+            PanelEditor.IsEnabled = false;
+        }
+    }
+
+    private void OnPanelSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi || PanelList.SelectedItem is not ListBoxItem item)
+        {
+            return;
+        }
+
+        _selPanel = (PanelConfig)item.Tag;
+        PanelEditor.IsEnabled = true;
+        LoadPanelEditor();
+    }
+
+    private void LoadPanelEditor()
+    {
+        if (_selPanel is null)
+        {
+            return;
+        }
+
+        _suppressUi = true;
+        PanelNameBox.Text = _selPanel.Name;
+        AnchorCombo.SelectedIndex = Array.FindIndex(AnchorOptions, o => o.Anchor == _selPanel.Anchor);
+        OrientationCombo.SelectedIndex = _selPanel.Orientation == PanelOrientation.Vertical ? 1 : 0;
+        OffsetXBox.Text = _selPanel.OffsetX.ToString();
+        OffsetYBox.Text = _selPanel.OffsetY.ToString();
+        ScaleSlider.Value = _selPanel.Scale;
+        OpacitySlider.Value = _selPanel.BackgroundOpacity;
+        ScaleValueText.Text = $"{_selPanel.Scale:P0}";
+        OpacityValueText.Text = $"{_selPanel.BackgroundOpacity:P0}";
+        ShowLabelsCheck.IsChecked = _selPanel.ShowLabels;
+        ShowBorderCheck.IsChecked = _selPanel.ShowBorder;
+        RadiusSlider.Value = _selPanel.CornerRadius;
+        RadiusValueText.Text = $"{_selPanel.CornerRadius} px";
+
+        BuildColorEditors();
+
+        FieldsPanel.Items.Clear();
+        foreach (var def in TelemetryFieldCatalogue.All)
+        {
+            var check = new CheckBox
+            {
+                Content = def.Label,
+                Tag = def.Key,
+                IsChecked = _selPanel.Fields.Contains(def.Key),
+            };
+            check.Checked += OnFieldToggled;
+            check.Unchecked += OnFieldToggled;
+            FieldsPanel.Items.Add(check);
+        }
+
+        _suppressUi = false;
+    }
+
+    private void UpdateStudioUrl()
+    {
+        if (OverlayUrlBox is null)
+        {
+            return;
+        }
+
+        OverlayUrlBox.Text = _selOverlay is null
+            ? string.Empty
+            : _overlayServer.OverlayUrl(_selOverlay.Id);
+    }
+
+    private void SyncSizePreset()
+    {
+        int match = Array.FindIndex(SizePresets, p => p.W == _selOverlay!.Width && p.H == _selOverlay.Height);
+        SizePresetCombo.SelectedIndex = match >= 0 ? match : SizePresets.Length; // last = Custom
+    }
+
+    // ----- Overlay settings handlers -----
+
+    private void OnOverlayNameChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi || _selOverlay is null)
+        {
+            return;
+        }
+
+        _selOverlay.Name = OverlayNameBox.Text;
+
+        if (OverlayList.SelectedItem is ListBoxItem item)
+        {
+            item.Content = _selOverlay.Name;
+        }
+    }
+
+    private void OnSizePresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi || _selOverlay is null || SizePresetCombo.SelectedIndex < 0
+            || SizePresetCombo.SelectedIndex >= SizePresets.Length)
+        {
+            return;
+        }
+
+        var (_, w, h) = SizePresets[SizePresetCombo.SelectedIndex];
+        _selOverlay.Width = w;
+        _selOverlay.Height = h;
+
+        _suppressUi = true;
+        WidthBox.Text = w.ToString();
+        HeightBox.Text = h.ToString();
+        _suppressUi = false;
+    }
+
+    private void OnSizeBoxChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi || _selOverlay is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(WidthBox.Text, out int w) && w > 0)
+        {
+            _selOverlay.Width = w;
+        }
+
+        if (int.TryParse(HeightBox.Text, out int h) && h > 0)
+        {
+            _selOverlay.Height = h;
+        }
+
+        _suppressUi = true;
+        SyncSizePreset();
+        _suppressUi = false;
+    }
+
+    private void OnCopyStudioUrl(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(OverlayUrlBox.Text))
+        {
+            Clipboard.SetText(OverlayUrlBox.Text);
+            SaveHintText.Text = "URL copied — add it as a Browser Source in OBS or Streamlabs.";
+        }
+    }
+
+    // ----- Overlay list buttons -----
+
+    private void OnAddOverlay(object sender, RoutedEventArgs e)
+    {
+        var overlay = new OverlayConfig
+        {
+            Name = $"Overlay {_configStore.Overlays.Count + 1}",
+            Panels =
+            [
+                new PanelConfig
+                {
+                    Name = "Panel 1",
+                    Fields = ["indicatedAltitudeFeet", "indicatedAirspeedKnots", "groundSpeedKnots"],
+                },
+            ],
+        };
+        _configStore.Add(overlay);
+        LoadOverlayList(overlay.Id);
+        BroadcastConfigs();
+    }
+
+    private void OnDuplicateOverlay(object sender, RoutedEventArgs e)
+    {
+        if (_selOverlay is null)
+        {
+            return;
+        }
+
+        var copy = _selOverlay.Clone();
+        copy.Name = $"{_selOverlay.Name} copy";
+        _configStore.Add(copy);
+        LoadOverlayList(copy.Id);
+        BroadcastConfigs();
+    }
+
+    private void OnDeleteOverlay(object sender, RoutedEventArgs e)
+    {
+        if (_selOverlay is null)
+        {
+            return;
+        }
+
+        var result = MessageBox.Show(this,
+            $"Delete overlay \"{_selOverlay.Name}\"? Browser sources using its URL will stop displaying data.",
+            "Flight Studio", MessageBoxButton.YesNo, MessageBoxImage.Question);
+
+        if (result != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _configStore.Remove(_selOverlay.Id);
+        _selOverlay = null;
+        LoadOverlayList();
+        BroadcastConfigs();
+    }
+
+    // ----- Panel buttons -----
+
+    private void OnAddPanel(object sender, RoutedEventArgs e)
+    {
+        if (_selOverlay is null)
+        {
+            return;
+        }
+
+        var panel = new PanelConfig
+        {
+            Name = $"Panel {_selOverlay.Panels.Count + 1}",
+            Fields = ["indicatedAltitudeFeet", "indicatedAirspeedKnots"],
+        };
+        _selOverlay.Panels.Add(panel);
+
+        var item = new ListBoxItem { Content = panel.Name, Tag = panel };
+        PanelList.Items.Add(item);
+        PanelList.SelectedItem = item;
+    }
+
+    private void OnDeletePanel(object sender, RoutedEventArgs e)
+    {
+        if (_selOverlay is null || _selPanel is null)
+        {
+            return;
+        }
+
+        _selOverlay.Panels.Remove(_selPanel);
+        _selPanel = null;
+        LoadOverlayEditor();
+    }
+
+    // ----- Panel settings handlers -----
+
+    private void OnPanelNameChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.Name = PanelNameBox.Text;
+
+        if (PanelList.SelectedItem is ListBoxItem item)
+        {
+            item.Content = _selPanel.Name;
+        }
+    }
+
+    private void OnPanelSettingChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        if (AnchorCombo.SelectedIndex >= 0)
+        {
+            _selPanel.Anchor = AnchorOptions[AnchorCombo.SelectedIndex].Anchor;
+        }
+
+        _selPanel.Orientation = OrientationCombo.SelectedIndex == 1
+            ? PanelOrientation.Vertical
+            : PanelOrientation.Horizontal;
+
+        _selPanel.ShowLabels = ShowLabelsCheck.IsChecked == true;
+        _selPanel.ShowBorder = ShowBorderCheck.IsChecked == true;
+    }
+
+    private void OnRadiusChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (RadiusValueText is not null)
+        {
+            RadiusValueText.Text = $"{(int)e.NewValue} px";
+        }
+
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.CornerRadius = (int)e.NewValue;
+    }
+
+    // ----- Colour editors -----
+
+    private void BuildColorEditors()
+    {
+        ColorsPanel.Children.Clear();
+
+        if (_selPanel is null)
+        {
+            return;
+        }
+
+        AddColorRow("Text", () => _selPanel.TextColor, v => _selPanel.TextColor = v);
+        AddColorRow("Labels", () => _selPanel.LabelColor, v => _selPanel.LabelColor = v);
+        AddColorRow("Background", () => _selPanel.BackgroundColor, v => _selPanel.BackgroundColor = v);
+        AddColorRow("Border", () => _selPanel.BorderColor, v => _selPanel.BorderColor = v);
+        AddColorRow("Accent / bar", () => _selPanel.AccentColor, v => _selPanel.AccentColor = v);
+    }
+
+    private void AddColorRow(string label, Func<string> get, Action<string> set)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
+
+        row.Children.Add(new TextBlock
+        {
+            Text = label,
+            Width = 86,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)FindResource("Brush.TextMuted"),
+            FontSize = 12,
+        });
+
+        var preview = new Border
+        {
+            Width = 22,
+            Height = 22,
+            CornerRadius = new CornerRadius(4),
+            BorderBrush = (Brush)FindResource("Brush.PanelBorder"),
+            BorderThickness = new Thickness(1),
+            Background = ToBrush(get()),
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        row.Children.Add(preview);
+
+        var hexBox = new TextBox { Text = get(), Width = 78, Margin = new Thickness(0, 0, 10, 0) };
+        hexBox.TextChanged += (_, _) =>
+        {
+            if (_suppressUi)
+            {
+                return;
+            }
+
+            var hex = hexBox.Text.Trim();
+            if (IsValidHex(hex))
+            {
+                set(hex);
+                preview.Background = ToBrush(hex);
+            }
+        };
+        row.Children.Add(hexBox);
+
+        foreach (var swatchHex in ColorPalette)
+        {
+            var swatch = new Button
+            {
+                Width = 20,
+                Height = 20,
+                Margin = new Thickness(2, 0, 2, 0),
+                Padding = new Thickness(0),
+                Background = ToBrush(swatchHex),
+                Tag = swatchHex,
+                ToolTip = swatchHex,
+            };
+            swatch.Click += (_, _) => hexBox.Text = swatchHex;
+            row.Children.Add(swatch);
+        }
+
+        ColorsPanel.Children.Add(row);
+    }
+
+    private static bool IsValidHex(string hex) =>
+        hex.Length == 7 && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit);
+
+    private static SolidColorBrush ToBrush(string hex)
+    {
+        try
+        {
+            return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        }
+        catch
+        {
+            return new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
+    private void OnOffsetChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(OffsetXBox.Text, out int x))
+        {
+            _selPanel.OffsetX = x;
+        }
+
+        if (int.TryParse(OffsetYBox.Text, out int y))
+        {
+            _selPanel.OffsetY = y;
+        }
+    }
+
+    private void OnScaleChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ScaleValueText is not null)
+        {
+            ScaleValueText.Text = $"{e.NewValue:P0}";
+        }
+
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.Scale = Math.Round(e.NewValue, 2);
+    }
+
+    private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OpacityValueText is not null)
+        {
+            OpacityValueText.Text = $"{e.NewValue:P0}";
+        }
+
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.BackgroundOpacity = Math.Round(e.NewValue, 2);
+    }
+
+    private void OnFieldToggled(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        var selected = FieldsPanel.Items
+            .OfType<CheckBox>()
+            .Where(c => c.IsChecked == true)
+            .Select(c => (string)c.Tag)
+            .ToHashSet();
+
+        // Keep catalogue order for a consistent layout.
+        _selPanel.Fields = [.. TelemetryFieldCatalogue.All
+            .Where(d => selected.Contains(d.Key))
+            .Select(d => d.Key)];
+    }
+
+    // ----- Save -----
+
+    private void OnSaveApply(object sender, RoutedEventArgs e)
+    {
+        _configStore.Save();
+        BroadcastConfigs();
+        SaveHintText.Text = $"Saved ✓ — applied live to {_overlayServer.ConnectedClientCount} connected overlay(s).";
+    }
+
+    private void BroadcastConfigs()
+    {
+        if (_overlayServer.IsRunning)
+        {
+            _overlayServer.NotifyConfigsChanged();
+        }
+
+        UpdateOverlayStatus();
+    }
 }

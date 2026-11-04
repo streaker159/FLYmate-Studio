@@ -20,6 +20,7 @@ internal static class TelemetryJson
 /// </summary>
 public sealed record TelemetryPayload
 {
+    public string Type { get; init; } = "telemetry";
     public required DateTimeOffset Timestamp { get; init; }
     public required string Source { get; init; }
     public required string FlightPhase { get; init; }
@@ -45,6 +46,11 @@ public sealed record TelemetryPayload
             ["windDirectionDegrees"] = FieldPayload.From(s.WindDirectionDegrees),
             ["windSpeedKnots"] = FieldPayload.From(s.WindSpeedKnots),
             ["outsideAirTempCelsius"] = FieldPayload.From(s.OutsideAirTempCelsius),
+            ["distanceRemainingNm"] = FieldPayload.From(s.DistanceRemainingNm),
+            ["flightProgressPercent"] = FieldPayload.From(s.FlightProgressPercent),
+            ["ete"] = FieldPayload.From(ToDurationText(s.EteMinutes)),
+            ["eta"] = FieldPayload.From(ToTimeText(s.EtaUtc)),
+            ["elapsedTime"] = FieldPayload.From(ToDurationText(s.ElapsedMinutes)),
             ["flightNumber"] = FieldPayload.From(s.FlightNumber),
             ["airlineName"] = FieldPayload.From(s.AirlineName),
             ["departureIcao"] = FieldPayload.From(s.DepartureIcao),
@@ -58,6 +64,27 @@ public sealed record TelemetryPayload
             FlightPhase = phase.ToString(),
             Fields = fields,
         };
+    }
+
+    /// <summary>Formats minutes as "7m" or "1h 23m" while preserving availability.</summary>
+    internal static TelemetryValue<string> ToDurationText(TelemetryValue<double> v)
+    {
+        if (!v.HasValue)
+        {
+            return new TelemetryValue<string>(null, v.Availability, v.Timestamp);
+        }
+
+        int total = (int)Math.Round(v.Value);
+        string text = total < 60 ? $"{total}m" : $"{total / 60}h {total % 60:00}m";
+        return new TelemetryValue<string>(text, v.Availability, v.Timestamp);
+    }
+
+    /// <summary>Formats a UTC time as "HH:mmZ" while preserving availability.</summary>
+    internal static TelemetryValue<string> ToTimeText(TelemetryValue<DateTimeOffset> v)
+    {
+        return v.HasValue
+            ? new TelemetryValue<string>($"{v.Value:HH:mm}Z", v.Availability, v.Timestamp)
+            : new TelemetryValue<string>(null, v.Availability, v.Timestamp);
     }
 }
 

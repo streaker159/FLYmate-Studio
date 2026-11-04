@@ -1,102 +1,288 @@
 <Window x:Class="FlightStudio.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Flight Studio" Height="640" Width="980" MinHeight="520" MinWidth="820"
+        Title="Flight Studio" Height="760" Width="1180" MinHeight="620" MinWidth="980"
         Background="{StaticResource Brush.Background}">
-    <Grid Margin="20">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+    <DockPanel Margin="20">
 
         <!-- Header -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
             <TextBlock Text="FLIGHT STUDIO" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Accent}"/>
-            <TextBlock Text="  Dashboard" FontSize="22" Foreground="{StaticResource Brush.TextMuted}"/>
             <Button x:Name="DisableViewerControlsButton" DockPanel.Dock="Right" HorizontalAlignment="Right"
                     Background="{StaticResource Brush.Bad}" Content="Disable All Viewer Controls"
                     Click="OnDisableViewerControls"
                     ToolTip="Immediately disables every viewer-triggered command. Creator controls stay active."/>
         </DockPanel>
 
-        <!-- Status cards -->
-        <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,14">
-            <Border Style="{StaticResource Card}" Margin="0,0,14,0">
-                <StackPanel>
-                    <TextBlock Text="Simulator" Style="{StaticResource MutedLabel}"/>
-                    <TextBlock x:Name="SimStatusText" Text="Disconnected" Style="{StaticResource BigValue}"/>
-                    <TextBlock x:Name="SimSourceText" Text="" Foreground="{StaticResource Brush.TextMuted}" FontSize="12" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,14,0">
-                <StackPanel>
-                    <TextBlock Text="Aircraft" Style="{StaticResource MutedLabel}"/>
-                    <TextBlock x:Name="AircraftText" Text="—" Style="{StaticResource BigValue}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="PhaseText" Text="" Foreground="{StaticResource Brush.Good}" FontSize="12"/>
-                </StackPanel>
-            </Border>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Overlay server" Style="{StaticResource MutedLabel}"/>
-                    <TextBlock x:Name="OverlayStatusText" Text="Stopped" Style="{StaticResource BigValue}"/>
-                    <TextBlock x:Name="OverlayClientsText" Text="" Foreground="{StaticResource Brush.TextMuted}" FontSize="12"/>
-                </StackPanel>
-            </Border>
-        </UniformGrid>
+        <TabControl>
+            <!-- ============ DASHBOARD ============ -->
+            <TabItem Header="Dashboard">
+                <Grid Margin="0,14,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-        <!-- Controls -->
-        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,0,14">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="StartMockButton" Content="▶  Start Mock Flight" Click="OnStartMock" Margin="0,0,10,0"
-                        ToolTip="Streams realistic demo telemetry — no simulator needed."/>
-                <Button x:Name="ConnectSimButton" Content="✈  Connect to MSFS 2024" Click="OnConnectSim" Margin="0,0,10,0"
-                        ToolTip="Connects to a running MSFS 2024 session via SimConnect."/>
-                <Button x:Name="StopButton" Content="■  Stop" Click="OnStop" Margin="0,0,24,0"
-                        Background="{StaticResource Brush.PanelBorder}"/>
-                <Button x:Name="OverlayToggleButton" Content="Start Overlay Server" Click="OnToggleOverlay" Margin="0,0,10,0"/>
-                <Button x:Name="CopyUrlButton" Content="Copy Overlay URL" Click="OnCopyUrl" IsEnabled="False"
-                        Background="{StaticResource Brush.PanelBorder}"
-                        ToolTip="Paste this URL into an OBS or Streamlabs Browser Source."/>
-            </StackPanel>
-        </Border>
+                    <!-- Status cards -->
+                    <UniformGrid Grid.Row="0" Columns="3" Margin="0,0,0,14">
+                        <Border Style="{StaticResource Card}" Margin="0,0,14,0">
+                            <StackPanel>
+                                <TextBlock Text="Simulator" Style="{StaticResource MutedLabel}"/>
+                                <TextBlock x:Name="SimStatusText" Text="Disconnected" Style="{StaticResource BigValue}"/>
+                                <TextBlock x:Name="SimSourceText" Text="" Foreground="{StaticResource Brush.TextMuted}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Margin="0,0,14,0">
+                            <StackPanel>
+                                <TextBlock Text="Aircraft" Style="{StaticResource MutedLabel}"/>
+                                <TextBlock x:Name="AircraftText" Text="—" Style="{StaticResource BigValue}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PhaseText" Text="" Foreground="{StaticResource Brush.Good}" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Overlay server" Style="{StaticResource MutedLabel}"/>
+                                <TextBlock x:Name="OverlayStatusText" Text="Stopped" Style="{StaticResource BigValue}"/>
+                                <TextBlock x:Name="OverlayClientsText" Text="" Foreground="{StaticResource Brush.TextMuted}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
 
-        <!-- Live telemetry -->
-        <Border Grid.Row="3" Style="{StaticResource Card}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Text="Live flight data" Style="{StaticResource MutedLabel}" Margin="0,0,0,10"/>
-                <UniformGrid Grid.Row="1" Columns="6">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="Altitude (ft)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="AltText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="IAS (kt)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="IasText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="GS (kt)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="GsText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="V/S (fpm)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="VsText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="HDG (°)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="HdgText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="Fuel (%)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
-                        <TextBlock x:Name="FuelText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
-                    </StackPanel>
-                </UniformGrid>
-            </Grid>
-        </Border>
-    </Grid>
+                    <!-- Controls -->
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="StartMockButton" Content="▶  Start Mock Flight" Click="OnStartMock" Margin="0,0,10,0"
+                                    ToolTip="Streams realistic demo telemetry — no simulator needed."/>
+                            <Button x:Name="ConnectSimButton" Content="✈  Connect to MSFS 2024" Click="OnConnectSim" Margin="0,0,10,0"
+                                    ToolTip="Connects to a running MSFS 2024 session via SimConnect."/>
+                            <Button x:Name="StopButton" Content="■  Stop" Click="OnStop" Margin="0,0,24,0"
+                                    Background="{StaticResource Brush.PanelBorder}"/>
+                            <Button x:Name="OverlayToggleButton" Content="Start Overlay Server" Click="OnToggleOverlay" Margin="0,0,10,0"/>
+                            <Button x:Name="CopyUrlButton" Content="Copy Overlay URL" Click="OnCopyUrl" IsEnabled="False"
+                                    Background="{StaticResource Brush.PanelBorder}"
+                                    ToolTip="Paste this URL into an OBS or Streamlabs Browser Source."/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Live telemetry -->
+                    <Border Grid.Row="2" Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="Live flight data" Style="{StaticResource MutedLabel}" Margin="0,0,0,10"/>
+                            <UniformGrid Grid.Row="1" Columns="6">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="Altitude (ft)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="AltText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="IAS (kt)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="IasText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="GS (kt)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="GsText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="V/S (fpm)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="VsText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="HDG (°)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="HdgText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <TextBlock Text="Fuel (%)" Style="{StaticResource MutedLabel}" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="FuelText" Text="—" Style="{StaticResource BigValue}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </UniformGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ OVERLAY STUDIO ============ -->
+            <TabItem Header="Overlay Studio">
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Overlay list -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,14,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Overlays" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Content="＋ Add" Click="OnAddOverlay" Margin="0,0,8,0" Padding="10,6"/>
+                                <Button Content="Duplicate" Click="OnDuplicateOverlay" Margin="0,0,8,0" Padding="10,6"
+                                        Background="{StaticResource Brush.PanelBorder}"/>
+                                <Button Content="Delete" Click="OnDeleteOverlay" Padding="10,6"
+                                        Background="{StaticResource Brush.Bad}"/>
+                            </StackPanel>
+                            <ListBox x:Name="OverlayList" SelectionChanged="OnOverlaySelected" BorderThickness="0"
+                                     Background="Transparent"/>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Editor -->
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="EditorRoot">
+
+                            <!-- Overlay settings -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Overlay settings" Style="{StaticResource MutedLabel}" Margin="0,0,0,10"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="220"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                        <TextBox x:Name="OverlayNameBox" Grid.Row="0" Grid.Column="1" Margin="0,0,24,8" TextChanged="OnOverlayNameChanged"/>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="2" Text="Canvas size" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                        <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Horizontal" Margin="0,0,0,8">
+                                            <ComboBox x:Name="SizePresetCombo" Width="150" SelectionChanged="OnSizePresetChanged" VerticalContentAlignment="Center"/>
+                                            <TextBox x:Name="WidthBox" Width="64" Margin="10,0,4,0" TextChanged="OnSizeBoxChanged"/>
+                                            <TextBlock Text="×" VerticalAlignment="Center" Margin="2,0"/>
+                                            <TextBox x:Name="HeightBox" Width="64" Margin="4,0,0,0" TextChanged="OnSizeBoxChanged"/>
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="OBS URL" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4">
+                                            <Button DockPanel.Dock="Right" Content="Copy" Padding="10,5" Margin="10,0,0,0" Click="OnCopyStudioUrl"/>
+                                            <TextBox x:Name="OverlayUrlBox" IsReadOnly="True" Foreground="{StaticResource Brush.TextMuted}"/>
+                                        </DockPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Panels -->
+                            <Border Style="{StaticResource Card}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="210"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <DockPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <TextBlock DockPanel.Dock="Top" Text="Panels" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button Content="＋ Add" Click="OnAddPanel" Margin="0,0,8,0" Padding="10,6"/>
+                                            <Button Content="Delete" Click="OnDeletePanel" Padding="10,6" Background="{StaticResource Brush.Bad}"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="PanelList" SelectionChanged="OnPanelSelected" MinHeight="180"
+                                                 BorderThickness="0" Background="Transparent"/>
+                                    </DockPanel>
+
+                                    <!-- Panel editor -->
+                                    <StackPanel Grid.Column="1" x:Name="PanelEditor">
+                                        <TextBlock Text="Panel settings" Style="{StaticResource MutedLabel}" Margin="0,0,0,10"/>
+
+                                        <Grid Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="190"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <TextBox x:Name="PanelNameBox" Grid.Row="0" Grid.Column="1" Margin="0,0,24,8" TextChanged="OnPanelNameChanged"/>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="Layout" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <ComboBox x:Name="OrientationCombo" Grid.Row="0" Grid.Column="3" Width="150" HorizontalAlignment="Left"
+                                                      Margin="0,0,0,8" SelectionChanged="OnPanelSettingChanged" VerticalContentAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Position" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <ComboBox x:Name="AnchorCombo" Grid.Row="1" Grid.Column="1" Margin="0,0,24,8"
+                                                      SelectionChanged="OnPanelSettingChanged" VerticalContentAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Text="Offset X / Y" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" Margin="0,0,0,8">
+                                                <TextBox x:Name="OffsetXBox" Width="60" TextChanged="OnOffsetChanged"/>
+                                                <TextBox x:Name="OffsetYBox" Width="60" Margin="8,0,0,0" TextChanged="OnOffsetChanged"/>
+                                                <TextBlock Text="px" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{StaticResource Brush.TextMuted}"/>
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Size" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <DockPanel Grid.Row="2" Grid.Column="1" Margin="0,0,24,8">
+                                                <TextBlock x:Name="ScaleValueText" DockPanel.Dock="Right" Text="100%" Width="44"
+                                                           VerticalAlignment="Center" TextAlignment="Right" Foreground="{StaticResource Brush.TextMuted}"/>
+                                                <Slider x:Name="ScaleSlider" Minimum="0.5" Maximum="2.0" TickFrequency="0.05"
+                                                        IsSnapToTickEnabled="True" ValueChanged="OnScaleChanged"/>
+                                            </DockPanel>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="2" Text="Background" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <DockPanel Grid.Row="2" Grid.Column="3" Margin="0,0,0,8">
+                                                <TextBlock x:Name="OpacityValueText" DockPanel.Dock="Right" Text="78%" Width="44"
+                                                           VerticalAlignment="Center" TextAlignment="Right" Foreground="{StaticResource Brush.TextMuted}"/>
+                                                <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" TickFrequency="0.05"
+                                                        IsSnapToTickEnabled="True" ValueChanged="OnOpacityChanged"/>
+                                            </DockPanel>
+
+                                            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,0,24,8">
+                                                <CheckBox x:Name="ShowLabelsCheck" Content="Show labels"
+                                                          Checked="OnPanelSettingChanged" Unchecked="OnPanelSettingChanged"/>
+                                                <CheckBox x:Name="ShowBorderCheck" Content="Show border"
+                                                          Checked="OnPanelSettingChanged" Unchecked="OnPanelSettingChanged"/>
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Row="3" Grid.Column="2" Text="Corners" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                            <DockPanel Grid.Row="3" Grid.Column="3" Margin="0,0,0,8">
+                                                <TextBlock x:Name="RadiusValueText" DockPanel.Dock="Right" Text="12 px" Width="44"
+                                                           VerticalAlignment="Center" TextAlignment="Right" Foreground="{StaticResource Brush.TextMuted}"/>
+                                                <Slider x:Name="RadiusSlider" Minimum="0" Maximum="30" TickFrequency="1"
+                                                        IsSnapToTickEnabled="True" ValueChanged="OnRadiusChanged"/>
+                                            </DockPanel>
+                                        </Grid>
+
+                                        <TextBlock Text="Colours" Style="{StaticResource MutedLabel}" Margin="0,4,0,8"/>
+                                        <StackPanel x:Name="ColorsPanel" Margin="0,0,0,12"/>
+
+                                        <TextBlock Text="Fields to display" Style="{StaticResource MutedLabel}" Margin="0,4,0,8"/>
+                                        <ItemsControl x:Name="FieldsPanel">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Save -->
+                            <DockPanel Margin="0,14,0,0">
+                                <TextBlock x:Name="SaveHintText" Text="Changes apply live to connected overlays when you save."
+                                           VerticalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}" FontSize="12"/>
+                                <Button x:Name="SaveApplyButton" DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                        Content="💾  Save &amp; Apply" Click="OnSaveApply" Padding="18,10"
+                                        Background="{StaticResource Brush.Good}"/>
+                            </DockPanel>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

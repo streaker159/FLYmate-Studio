@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using FlightStudio.Core.FlightPhases;
+using FlightStudio.Core.Overlays;
 using FlightStudio.Core.Simulator;
 using FlightStudio.Core.Telemetry;
 using Microsoft.AspNetCore.Builder;
@@ -23,16 +24,24 @@ public sealed class OverlayServer : IAsyncDisposable
 {
     public const int DefaultPort = 8787;
 
+    private readonly OverlayConfigStore _configStore;
     private WebApplication? _app;
     private readonly List<ClientConnection> _clients = [];
     private readonly object _clientsLock = new();
     private string _latestJson = "{}";
+
+    public OverlayServer(OverlayConfigStore configStore)
+    {
+        _configStore = configStore;
+    }
 
     public int Port { get; private set; } = DefaultPort;
 
     public bool IsRunning => _app is not null;
 
     public string FullOverlayUrl => $"http://127.0.0.1:{Port}/overlay";
+
+    public string OverlayUrl(string overlayId) => $"http://127.0.0.1:{Port}/overlay/{overlayId}";
 
     public string DiagnosticsUrl => $"http://127.0.0.1:{Port}/diagnostics";
 
@@ -75,12 +84,29 @@ public sealed class OverlayServer : IAsyncDisposable
         app.MapGet("/overlay", () => Results.File(
             Path.Combine(webRoot, "overlay.html"), "text/html"));
 
+        app.MapGet("/overlay/{id}", (string id) => Results.File(
+            Path.Combine(webRoot, "overlay.html"), "text/html"));
+
+        app.MapGet("/api/overlays", () => Results.Json(
+            _configStore.Overlays.Select(OverlayClientDto.From), TelemetryJson.Options));
+
+        app.MapGet("/api/overlays/{id}", (string id) =>
+        {
+            var config = id == "default"
+                ? _configStore.Overlays.FirstOrDefault()
+                : _configStore.Find(id);
+            return config is null
+                ? Results.NotFound()
+                : Results.Json(OverlayClientDto.From(config), TelemetryJson.Options);
+        });
+
         app.MapGet("/diagnostics", () => Results.Json(new
         {
             status = "running",
             port = Port,
             connectedClients = ConnectedClientCount,
             overlayUrl = FullOverlayUrl,
+            overlays = _configStore.Overlays.Select(o => new { o.Id, o.Name, url = OverlayUrl(o.Id) }),
             utcTime = DateTimeOffset.UtcNow,
         }));
 
@@ -131,6 +157,31 @@ public sealed class OverlayServer : IAsyncDisposable
         foreach (var client in clients)
         {
             client.TrySend(_latestJson);
+        }
+    }
+
+    /// <summary>
+    /// Push updated overlay configurations to all connected clients so edits
+    /// in Overlay Studio apply live without reloading browser sources.
+    /// </summary>
+    public void NotifyConfigsChanged()
+    {
+        ClientConnection[] clients;
+        lock (_clientsLock)
+        {
+            clients = [.. _clients];
+        }
+
+        foreach (var overlay in _configStore.Overlays)
+        {
+            var message = JsonSerializer.Serialize(
+                new { type = "config", overlay = OverlayClientDto.From(overlay) },
+                TelemetryJson.Options);
+
+            foreach (var client in clients)
+            {
+                client.TrySend(message);
+            }
         }
     }
 

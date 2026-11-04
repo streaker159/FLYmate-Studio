@@ -19,42 +19,67 @@
   .panel {
     position: absolute;
     display: flex;
-    gap: 18px;
+    gap: 1.3em;
     align-items: center;
-    padding: 10px 22px;
-    background: rgba(12, 16, 24, 0.78);
+    padding: 0.7em 1.5em;
     border: 1px solid rgba(120, 170, 255, 0.35);
-    border-radius: 12px;
+    border-radius: 0.85em;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
     color: #eaf1ff;
-    transition: opacity 0.4s ease;
+    font-size: 14px; /* scaled per panel via JS */
   }
 
-  .panel.hidden { opacity: 0; }
-
-  #bottom-bar {
-    left: 50%;
-    bottom: 28px;
-    transform: translateX(-50%);
-  }
-
-  #route-panel {
-    top: 24px;
-    right: 28px;
+  .panel.vertical {
     flex-direction: column;
-    gap: 2px;
-    align-items: flex-end;
-    padding: 10px 18px;
+    gap: 0.35em;
+    align-items: flex-start;
   }
 
-  .field { display: flex; flex-direction: column; align-items: center; min-width: 86px; }
-  .field .label { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: #8fa8cc; }
-  .field .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .field .unit  { font-size: 11px; color: #8fa8cc; }
+  .field { display: flex; flex-direction: column; align-items: center; min-width: 5.5em; }
+  .panel.vertical .field { flex-direction: row; align-items: baseline; gap: 0.5em; min-width: 0; }
 
-  #route-panel .flight-no { font-size: 20px; font-weight: 700; }
-  #route-panel .route { font-size: 14px; color: #b9c9e4; letter-spacing: 1px; }
-  #route-panel .phase { font-size: 11px; color: #7dd3a0; text-transform: uppercase; letter-spacing: 1.5px; }
+  .field .label {
+    font-size: 0.8em;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #8fa8cc;
+    white-space: nowrap;
+  }
+  .field .value {
+    font-size: 1.7em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .field .unit { font-size: 0.8em; color: #8fa8cc; }
+  .panel.no-labels .label { display: none; }
+
+  .progress-track {
+    width: 22em;
+    height: 0.55em;
+    border-radius: 0.3em;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 0.3em;
+    transition: width 0.6s ease;
+  }
+
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+  }
+
+  .progress-pct {
+    font-size: 0.9em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
 
   #status {
     position: absolute;
@@ -71,22 +96,6 @@
 </head>
 <body>
   <div id="status">Waiting for Flight Studio…</div>
-
-  <div class="panel" id="bottom-bar">
-    <div class="field"><span class="label">Altitude</span><span class="value" id="alt">—</span><span class="unit">ft</span></div>
-    <div class="field"><span class="label">Speed</span><span class="value" id="ias">—</span><span class="unit">kt IAS</span></div>
-    <div class="field"><span class="label">Ground spd</span><span class="value" id="gs">—</span><span class="unit">kt</span></div>
-    <div class="field"><span class="label">V/S</span><span class="value" id="vs">—</span><span class="unit">fpm</span></div>
-    <div class="field"><span class="label">Heading</span><span class="value" id="hdg">—</span><span class="unit">°</span></div>
-    <div class="field"><span class="label">Fuel</span><span class="value" id="fuel">—</span><span class="unit">%</span></div>
-  </div>
-
-  <div class="panel" id="route-panel">
-    <span class="flight-no" id="flightno">—</span>
-    <span class="route" id="route">— ➔ —</span>
-    <span class="phase" id="phase"></span>
-  </div>
-
-<script src="overlay.js"></script>
+<script src="/overlay.js"></script>
 </body>
 </html>

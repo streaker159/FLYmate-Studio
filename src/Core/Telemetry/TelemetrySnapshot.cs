@@ -44,6 +44,13 @@ public sealed record TelemetrySnapshot
     public TelemetryValue<double> WindSpeedKnots { get; init; } = TelemetryValue<double>.Disconnected();
     public TelemetryValue<double> OutsideAirTempCelsius { get; init; } = TelemetryValue<double>.Disconnected();
 
+    // ----- Flight progress (Calculated from route/telemetry when possible) -----
+    public TelemetryValue<double> DistanceRemainingNm { get; init; } = TelemetryValue<double>.Disconnected();
+    public TelemetryValue<double> EteMinutes { get; init; } = TelemetryValue<double>.Disconnected();
+    public TelemetryValue<DateTimeOffset> EtaUtc { get; init; } = TelemetryValue<DateTimeOffset>.Disconnected();
+    public TelemetryValue<double> ElapsedMinutes { get; init; } = TelemetryValue<double>.Disconnected();
+    public TelemetryValue<double> FlightProgressPercent { get; init; } = TelemetryValue<double>.Disconnected();
+
     // ----- Creator-entered (Manual) flight info -----
     public TelemetryValue<string> FlightNumber { get; init; } = TelemetryValue<string>.Unsupported();
     public TelemetryValue<string> AirlineName { get; init; } = TelemetryValue<string>.Unsupported();

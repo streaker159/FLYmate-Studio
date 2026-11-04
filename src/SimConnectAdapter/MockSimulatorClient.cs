@@ -174,6 +174,16 @@ public sealed class MockSimulatorClient : ISimulatorClient
 
         double fuelPct = 92 - (t / CycleSeconds) * 20;
 
+        // Flight progress: gate-to-gate KSEA → KPDX demo route (~129 nm).
+        const double totalDistanceNm = 129;
+        const double flightStart = 90, flightEnd = 555;
+        double progress = t <= flightStart ? 0
+            : t >= flightEnd ? 100
+            : (t - flightStart) / (flightEnd - flightStart) * 100;
+        double distRemaining = totalDistanceNm * (1 - progress / 100);
+        double eteMinutes = t >= flightEnd ? 0 : (flightEnd - Math.Max(t, flightStart)) / 60.0;
+        double elapsedMinutes = t <= 40 ? 0 : (t - 40) / 60.0;
+
         return new TelemetrySnapshot
         {
             Timestamp = now,
@@ -204,6 +214,11 @@ public sealed class MockSimulatorClient : ISimulatorClient
             WindDirectionDegrees = TelemetryValue<double>.Live(240, now),
             WindSpeedKnots = TelemetryValue<double>.Live(8, now),
             OutsideAirTempCelsius = TelemetryValue<double>.Live(Round1(15 - agl * 0.00198), now),
+            DistanceRemainingNm = TelemetryValue<double>.Calculated(Round1(distRemaining), now),
+            EteMinutes = TelemetryValue<double>.Calculated(Round1(eteMinutes), now),
+            EtaUtc = TelemetryValue<DateTimeOffset>.Calculated(now.AddMinutes(eteMinutes), now),
+            ElapsedMinutes = TelemetryValue<double>.Calculated(Round1(elapsedMinutes), now),
+            FlightProgressPercent = TelemetryValue<double>.Calculated(Round1(progress), now),
             FlightNumber = TelemetryValue<string>.Manual("FS001", now),
             AirlineName = TelemetryValue<string>.Manual("Flight Studio Air", now),
             DepartureIcao = TelemetryValue<string>.Manual("KSEA", now),

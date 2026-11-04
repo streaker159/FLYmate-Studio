@@ -16,6 +16,17 @@ _Last updated: 2026-11-04_
   - Loopback-only overlay server (HTTP + WebSocket) with auto-start, diagnostics endpoint, copyable OBS URL.
   - Transparent overlay page with auto-reconnect and stale-data indicator.
 
+- **Phase 2 (started) — Overlay Studio (verified working):**
+  - Multiple overlays, each with its own OBS Browser Source URL (`/overlay/{id}`); add/duplicate/delete.
+  - Canvas size presets (1080p/1440p/4K/custom).
+  - Per-overlay panels: field selection from a 28-field catalogue (incl. ETE, ETA, distance
+    remaining, elapsed time, flight progress % and a flight progress bar element).
+  - Panel styling: position anchor + pixel offsets, horizontal/vertical layout, size scale,
+    background opacity, border toggle, corner radius, and full colour customisation
+    (text / labels / background / border / accent) with palette swatches + hex input.
+  - Configs persist to `%APPDATA%\FlightStudio\overlays.json`; edits broadcast live over
+    WebSocket to connected overlays without reloading browser sources.
+
 ## In development
 
 - Phase 0 feasibility items that require the MSFS 2024 SDK (SDK not yet installed).
@@ -23,11 +34,12 @@ _Last updated: 2026-11-04_
 ## Tested
 
 - `dotnet build` clean: 0 warnings, 0 errors.
-- `dotnet test`: **25/25 passing** — phase-engine classification + hysteresis + manual override,
-  telemetry availability semantics, mock flight profile, overlay server end-to-end
-  (HTTP diagnostics, page serving, WebSocket telemetry push).
-- Manual verification: app launched, mock flight streamed, overlay rendered live data
-  in a real browser (screenshot-verified: route panel, phase indicator, telemetry bar).
+- `dotnet test`: **38/38 passing** — phase-engine classification + hysteresis + manual override,
+  telemetry availability semantics, mock flight profile + progress data, overlay config store
+  round-trip, payload duration/ETA formatting, overlay server end-to-end
+  (HTTP diagnostics, config API, page serving, WebSocket telemetry + config push).
+- Manual verification: mock flight streamed into OBS (user's real scene); Overlay Studio
+  field toggles and progress bar verified live in a browser (screenshot-verified).
 
 ## Remaining (high level)
 
