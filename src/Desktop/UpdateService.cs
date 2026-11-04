@@ -16,8 +16,8 @@ namespace FlightStudio.Desktop;
 /// </summary>
 public static class UpdateService
 {
-    /// <summary>Set this once a hosting location (e.g. GitHub repo) exists.</summary>
-    public const string DefaultUpdateUrl = "";
+    /// <summary>Public releases repository: hosts installers and the update feed.</summary>
+    public const string DefaultUpdateUrl = "https://github.com/streaker159/FLYmate-Studio-Releases";
 
     public static string CurrentVersion =>
         typeof(UpdateService).Assembly.GetName().Version?.ToString(3) ?? "dev";
