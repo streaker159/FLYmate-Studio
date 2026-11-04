@@ -105,6 +105,35 @@
   .panel.image-panel img { display: block; }
 
   /* Edit mode (Overlay Studio live preview only) */
+  body.edit #canvas {
+    outline: 2px solid rgba(120, 170, 255, 0.6);
+    background: rgba(10, 13, 22, 0.3);
+    /* Dim everything outside the canvas so the screen boundary is obvious. */
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Centre guides */
+  body.edit #canvas::before,
+  body.edit #canvas::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  body.edit #canvas::before {
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    border-left: 1px dashed rgba(120, 170, 255, 0.25);
+  }
+
+  body.edit #canvas::after {
+    top: 50%;
+    left: 0;
+    right: 0;
+    border-top: 1px dashed rgba(120, 170, 255, 0.25);
+  }
+
   .panel.editable { cursor: move; }
   .panel.editable:hover { outline: 1px dashed rgba(120, 170, 255, 0.7); }
   .panel.editable.selected { outline: 2px dashed rgba(120, 170, 255, 1); }

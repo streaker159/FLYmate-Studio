@@ -24,6 +24,9 @@
 
   // Edit mode: enabled inside the Overlay Studio live preview (?edit=1).
   var editMode = new URLSearchParams(location.search).has("edit");
+  if (editMode) {
+    document.body.classList.add("edit");
+  }
   var drag = null;            // active drag/resize state
 
   function post(msg) {

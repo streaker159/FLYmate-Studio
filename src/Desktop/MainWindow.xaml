@@ -142,7 +142,8 @@
                                         <TextBlock x:Name="PreviewHint" DockPanel.Dock="Right" HorizontalAlignment="Right"
                                                    Text="updates as you edit" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"/>
                                     </DockPanel>
-                                    <Border CornerRadius="6" Background="#141A28" ClipToBounds="True">
+                                    <Border x:Name="PreviewFrame" CornerRadius="6" Background="#141A28" ClipToBounds="True"
+                                            SizeChanged="OnPreviewFrameSizeChanged">
                                         <wv2:WebView2 x:Name="PreviewWeb" Height="250"/>
                                     </Border>
                                 </DockPanel>

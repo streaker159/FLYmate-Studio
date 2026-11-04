@@ -122,11 +122,30 @@ public partial class MainWindow : Window
             return;
         }
 
+        UpdatePreviewAspect();
+
         var url = _overlayServer.OverlayUrl(_selOverlay.Id) + "?edit=1";
         if (PreviewWeb.Source?.ToString() != url)
         {
             PreviewWeb.Source = new Uri(url);
         }
+    }
+
+    private void OnPreviewFrameSizeChanged(object sender, SizeChangedEventArgs e) => UpdatePreviewAspect();
+
+    /// <summary>
+    /// Keeps the preview window at the canvas aspect ratio (e.g. 16:9 for 1080p)
+    /// so the visible area exactly matches the screen boundaries.
+    /// </summary>
+    private void UpdatePreviewAspect()
+    {
+        if (_selOverlay is null || PreviewFrame.ActualWidth <= 0 || _selOverlay.Width <= 0)
+        {
+            return;
+        }
+
+        double h = PreviewFrame.ActualWidth * _selOverlay.Height / _selOverlay.Width;
+        PreviewWeb.Height = Math.Clamp(h, 120, 520);
     }
 
     /// <summary>
@@ -647,6 +666,7 @@ public partial class MainWindow : Window
         WidthBox.Text = w.ToString();
         HeightBox.Text = h.ToString();
         _suppressUi = false;
+        UpdatePreviewAspect();
         ScheduleLiveApply();
     }
 
@@ -670,6 +690,7 @@ public partial class MainWindow : Window
         _suppressUi = true;
         SyncSizePreset();
         _suppressUi = false;
+        UpdatePreviewAspect();
         ScheduleLiveApply();
     }
 
