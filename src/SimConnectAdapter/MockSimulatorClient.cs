@@ -214,6 +214,9 @@ public sealed class MockSimulatorClient : ISimulatorClient
             WindDirectionDegrees = TelemetryValue<double>.Live(240, now),
             WindSpeedKnots = TelemetryValue<double>.Live(8, now),
             OutsideAirTempCelsius = TelemetryValue<double>.Live(Round1(15 - agl * 0.00198), now),
+            // Demo clock: UTC from real time, local = UTC+10 (Brisbane-style demo).
+            SimZuluTimeSeconds = TelemetryValue<double>.Live(now.TimeOfDay.TotalSeconds, now),
+            SimLocalTimeSeconds = TelemetryValue<double>.Live((now.TimeOfDay.TotalSeconds + 10 * 3600) % 86400, now),
             DistanceRemainingNm = TelemetryValue<double>.Calculated(Round1(distRemaining), now),
             EteMinutes = TelemetryValue<double>.Calculated(Round1(eteMinutes), now),
             EtaUtc = TelemetryValue<DateTimeOffset>.Calculated(now.AddMinutes(eteMinutes), now),

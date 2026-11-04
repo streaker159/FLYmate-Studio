@@ -46,10 +46,13 @@ public sealed record TelemetryPayload
             ["windDirectionDegrees"] = FieldPayload.From(s.WindDirectionDegrees),
             ["windSpeedKnots"] = FieldPayload.From(s.WindSpeedKnots),
             ["outsideAirTempCelsius"] = FieldPayload.From(s.OutsideAirTempCelsius),
+            ["localTime"] = FieldPayload.From(ToClockText(s.SimLocalTimeSeconds, string.Empty)),
+            ["utcTime"] = FieldPayload.From(ToClockText(s.SimZuluTimeSeconds, "Z")),
             ["distanceRemainingNm"] = FieldPayload.From(s.DistanceRemainingNm),
             ["flightProgressPercent"] = FieldPayload.From(s.FlightProgressPercent),
             ["ete"] = FieldPayload.From(ToDurationText(s.EteMinutes)),
             ["eta"] = FieldPayload.From(ToTimeText(s.EtaUtc)),
+            ["etaLocal"] = FieldPayload.From(ToLocalEtaText(s)),
             ["elapsedTime"] = FieldPayload.From(ToDurationText(s.ElapsedMinutes)),
             ["flightNumber"] = FieldPayload.From(s.FlightNumber),
             ["airlineName"] = FieldPayload.From(s.AirlineName),
@@ -85,6 +88,48 @@ public sealed record TelemetryPayload
         return v.HasValue
             ? new TelemetryValue<string>($"{v.Value:HH:mm}Z", v.Availability, v.Timestamp)
             : new TelemetryValue<string>(null, v.Availability, v.Timestamp);
+    }
+
+    /// <summary>Formats seconds-since-midnight as "HH:mm" (+ optional suffix).</summary>
+    internal static TelemetryValue<string> ToClockText(TelemetryValue<double> secondsOfDay, string suffix)
+    {
+        if (!secondsOfDay.HasValue)
+        {
+            return new TelemetryValue<string>(null, secondsOfDay.Availability, secondsOfDay.Timestamp);
+        }
+
+        var t = TimeSpan.FromSeconds(((secondsOfDay.Value % 86400) + 86400) % 86400);
+        return new TelemetryValue<string>(
+            $"{t.Hours:00}:{t.Minutes:00}{suffix}", secondsOfDay.Availability, secondsOfDay.Timestamp);
+    }
+
+    /// <summary>
+    /// Arrival time converted to the simulator's local timezone, derived from the
+    /// difference between sim local and zulu clocks (Calculated).
+    /// </summary>
+    internal static TelemetryValue<string> ToLocalEtaText(TelemetrySnapshot s)
+    {
+        if (!s.EtaUtc.HasValue || !s.SimLocalTimeSeconds.HasValue || !s.SimZuluTimeSeconds.HasValue)
+        {
+            return TelemetryValue<string>.Unsupported();
+        }
+
+        double offset = s.SimLocalTimeSeconds.Value - s.SimZuluTimeSeconds.Value;
+
+        // Normalize the midnight wrap into the valid timezone range (-12 h … +14 h).
+        while (offset > 14 * 3600)
+        {
+            offset -= 86400;
+        }
+
+        while (offset < -12 * 3600)
+        {
+            offset += 86400;
+        }
+
+        var local = s.EtaUtc.Value.AddSeconds(offset);
+        return new TelemetryValue<string>(
+            $"{local:HH:mm}", FieldAvailability.Calculated, s.EtaUtc.Timestamp);
     }
 }
 

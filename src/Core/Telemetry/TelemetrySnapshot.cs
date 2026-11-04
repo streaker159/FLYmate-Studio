@@ -44,6 +44,12 @@ public sealed record TelemetrySnapshot
     public TelemetryValue<double> WindSpeedKnots { get; init; } = TelemetryValue<double>.Disconnected();
     public TelemetryValue<double> OutsideAirTempCelsius { get; init; } = TelemetryValue<double>.Disconnected();
 
+    /// <summary>Simulator local time as seconds since midnight.</summary>
+    public TelemetryValue<double> SimLocalTimeSeconds { get; init; } = TelemetryValue<double>.Disconnected();
+
+    /// <summary>Simulator UTC (zulu) time as seconds since midnight.</summary>
+    public TelemetryValue<double> SimZuluTimeSeconds { get; init; } = TelemetryValue<double>.Disconnected();
+
     // ----- Flight progress (Calculated from route/telemetry when possible) -----
     public TelemetryValue<double> DistanceRemainingNm { get; init; } = TelemetryValue<double>.Disconnected();
     public TelemetryValue<double> EteMinutes { get; init; } = TelemetryValue<double>.Disconnected();

@@ -33,8 +33,13 @@ public static class TelemetryFieldCatalogue
         new("flightProgressPercent", "Flight progress", "%", 0, false),
         new("distanceRemainingNm", "Distance remaining", "nm", 0, false),
         new("ete", "Time remaining (ETE)", "", 0, true),
-        new("eta", "Arrival time (ETA)", "", 0, true),
+        new("eta", "Arrival (UTC)", "", 0, true),
+        new("etaLocal", "Arrival (local)", "", 0, true),
         new("elapsedTime", "Elapsed flight time", "", 0, true),
+
+        // Time
+        new("localTime", "Local time", "", 0, true),
+        new("utcTime", "UTC time", "", 0, true),
 
         // Movement
         new("indicatedAltitudeFeet", "Altitude", "ft", 0, false),
