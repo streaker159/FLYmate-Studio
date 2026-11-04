@@ -13,6 +13,7 @@ public partial class MainWindow
     private ChatStore _chatStore = null!;
     private CommandEngine _commandEngine = null!;
     private TwitchChatClient? _twitch;
+    private YouTubeChatClient? _youtube;
     private ChatCommand? _selCommand;
 
     private static readonly string[] ActionLabels = ["Do nothing", "Play sound pad", "Camera view"];
@@ -32,6 +33,8 @@ public partial class MainWindow
 
         var settings = _chatStore.Settings;
         TwitchChannelBox.Text = settings.TwitchChannel;
+        YouTubeApiKeyBox.Text = settings.YouTubeApiKey;
+        YouTubeVideoBox.Text = settings.YouTubeVideoUrl;
         AllCommandsCheck.IsChecked = settings.CommandsEnabled;
         SoundCommandsCheck.IsChecked = settings.SoundCommandsEnabled;
         CameraCommandsCheck.IsChecked = settings.CameraCommandsEnabled;
@@ -51,7 +54,54 @@ public partial class MainWindow
             {
                 await _twitch.StopAsync();
             }
+
+            if (_youtube is not null)
+            {
+                await _youtube.StopAsync();
+            }
         };
+    }
+
+    // ----- YouTube connection -----
+
+    private async void OnYouTubeConnect(object sender, RoutedEventArgs e)
+    {
+        if (_youtube is not null)
+        {
+            await _youtube.StopAsync();
+            _youtube = null;
+            YouTubeConnectButton.Content = "Connect";
+            YouTubeStatusText.Text = "Not connected";
+            return;
+        }
+
+        var apiKey = YouTubeApiKeyBox.Text.Trim();
+        var videoUrl = YouTubeVideoBox.Text.Trim();
+
+        if (apiKey.Length == 0)
+        {
+            YouTubeStatusText.Text = "Enter your API key first (see note below)";
+            return;
+        }
+
+        if (videoUrl.Length == 0)
+        {
+            YouTubeStatusText.Text = "Paste your live stream's URL first";
+            return;
+        }
+
+        var settings = _chatStore.Settings;
+        settings.YouTubeApiKey = apiKey;
+        settings.YouTubeVideoUrl = videoUrl;
+        _chatStore.Save();
+
+        _youtube = new YouTubeChatClient();
+        _youtube.StatusChanged += (_, status) =>
+            Dispatcher.BeginInvoke(() => YouTubeStatusText.Text = status);
+        _youtube.MessageReceived += OnChatMessage;
+
+        YouTubeConnectButton.Content = "Disconnect";
+        await _youtube.StartAsync(apiKey, videoUrl);
     }
 
     // ----- Twitch connection -----

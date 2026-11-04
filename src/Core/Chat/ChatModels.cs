@@ -44,6 +44,12 @@ public sealed class ChatSettings
 
     public bool AutoConnectTwitch { get; set; }
 
+    /// <summary>The creator's own YouTube Data API key (free, read-only).</summary>
+    public string YouTubeApiKey { get; set; } = string.Empty;
+
+    /// <summary>The live video URL (or id) to read chat from.</summary>
+    public string YouTubeVideoUrl { get; set; } = string.Empty;
+
     /// <summary>Master kill switch: disables every viewer-triggered command (spec §9).</summary>
     public bool CommandsEnabled { get; set; } = true;
 

@@ -474,7 +474,7 @@
                             <StackPanel>
                                 <TextBlock Text="Livestream connection" Style="{StaticResource MutedLabel}" Margin="0,0,0,10"/>
                                 <DockPanel>
-                                    <TextBlock Text="Twitch channel" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="Twitch channel" VerticalAlignment="Center" Margin="0,0,10,0" Width="110"/>
                                     <Button x:Name="TwitchConnectButton" DockPanel.Dock="Right" Content="Connect"
                                             Click="OnTwitchConnect" Padding="14,7" Margin="10,0,0,0"/>
                                     <TextBlock x:Name="TwitchStatusText" DockPanel.Dock="Right" Text="Not connected"
@@ -483,8 +483,25 @@
                                     <TextBox x:Name="TwitchChannelBox" Width="220" HorizontalAlignment="Left"
                                              ToolTip="Your Twitch channel name, e.g. 'perfectlyimperfectgamer'"/>
                                 </DockPanel>
+
+                                <Separator Margin="0,12" Background="{StaticResource Brush.PanelBorder}"/>
+
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="YouTube API key" VerticalAlignment="Center" Margin="0,0,10,0" Width="110"/>
+                                    <TextBox x:Name="YouTubeApiKeyBox" ToolTip="Your free YouTube Data API key (see note below)"/>
+                                </DockPanel>
+                                <DockPanel>
+                                    <TextBlock Text="Live video URL" VerticalAlignment="Center" Margin="0,0,10,0" Width="110"/>
+                                    <Button x:Name="YouTubeConnectButton" DockPanel.Dock="Right" Content="Connect"
+                                            Click="OnYouTubeConnect" Padding="14,7" Margin="10,0,0,0"/>
+                                    <TextBlock x:Name="YouTubeStatusText" DockPanel.Dock="Right" Text="Not connected"
+                                               VerticalAlignment="Center" Margin="14,0,0,0"
+                                               Foreground="{StaticResource Brush.TextMuted}"/>
+                                    <TextBox x:Name="YouTubeVideoBox"
+                                             ToolTip="Paste your live stream's URL, e.g. https://www.youtube.com/watch?v=XXXX"/>
+                                </DockPanel>
                                 <TextBlock Margin="0,8,0,0" FontSize="12" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap"
-                                           Text="Reads your channel's chat live — no login needed. Chat replies and YouTube support arrive with account linking in a later update."/>
+                                           Text="Twitch needs only your channel name. YouTube needs a free API key (console.cloud.google.com → create project → enable 'YouTube Data API v3' → Credentials → API key) and the URL of your live stream. Commands work on both at once."/>
                             </StackPanel>
                         </Border>
 
