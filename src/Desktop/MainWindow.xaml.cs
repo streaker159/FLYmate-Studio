@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using FlightStudio.Core;
 using FlightStudio.Core.FlightPhases;
+using FlightStudio.Core.Licensing;
 using FlightStudio.Core.Overlays;
 using FlightStudio.Core.Simulator;
 using FlightStudio.Core.Telemetry;
@@ -98,7 +99,9 @@ public partial class MainWindow : Window
         await InitPreviewAsync();
 
         // Silent update check at startup (prompts only when an update exists).
-        VersionText.Text = $"v{UpdateService.CurrentVersion}";
+        VersionText.Text = BetaAccess.TryGetActivation(out var activation) && activation is not null
+            ? $"v{UpdateService.CurrentVersion}  ·  {activation.Email}"
+            : $"v{UpdateService.CurrentVersion}";
         _ = UpdateService.CheckAndUpdateAsync(this, interactive: false);
     }
 
@@ -1195,4 +1198,5 @@ public partial class MainWindow : Window
         UpdateOverlayStatus();
     }
 }
+
 

@@ -22,4 +22,7 @@
   <Folder Name="/tests/Unit/">
     <Project Path="tests/Unit/FlightStudio.Tests.Unit.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/LicenseTool/LicenseTool.csproj" />
+  </Folder>
 </Solution>
