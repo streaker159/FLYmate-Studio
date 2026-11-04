@@ -51,7 +51,7 @@ internal struct SimTelemetryStruct
 
 internal static class SimConnectDefinitions
 {
-    public enum Definitions { Telemetry = 1, AirportFacility = 2 }
+    public enum Definitions { Telemetry = 1, AirportFacility = 2, CameraState = 3 }
 
     public enum Requests { Telemetry = 1, FlightPlanState = 2, DepartureAirport = 3, DestinationAirport = 4 }
 
@@ -110,6 +110,20 @@ internal static class SimConnectDefinitions
         sim.AddToFacilityDefinition(def, "CLOSE AIRPORT");
         sim.RegisterFacilityDataDefineStruct<AirportFacilityStruct>(SIMCONNECT_FACILITY_DATA_TYPE.AIRPORT);
     }
+
+    /// <summary>Settable CAMERA STATE definition for viewer camera commands (spec §12, experimental).</summary>
+    public static void RegisterCameraDefinition(SimConnect sim)
+    {
+        sim.AddToDataDefinition(Definitions.CameraState, "CAMERA STATE", "number",
+            SIMCONNECT_DATATYPE.FLOAT64, 0, SimConnect.SIMCONNECT_UNUSED);
+        sim.RegisterDataDefineStruct<CameraStateStruct>(Definitions.CameraState);
+    }
+}
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+internal struct CameraStateStruct
+{
+    public double State;
 }
 
 [StructLayout(LayoutKind.Sequential, Pack = 1)]

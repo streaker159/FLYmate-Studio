@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using FlightStudio.Core.Diagnostics;
@@ -37,6 +38,12 @@ public sealed class SimConnectClient : ISimulatorClient
     private Thread? _thread;
     private CancellationTokenSource? _cts;
     private EventWaitHandle? _simEvent;
+
+    // Actions queued from other threads, executed on the SimConnect thread.
+    private readonly ConcurrentQueue<Action<SimConnect>> _pendingActions = new();
+
+    // MSFS CAMERA STATE values for views 1-5: cockpit, external, drone, fixed, environment.
+    private static readonly int[] CameraStates = [2, 3, 4, 5, 6];
 
     // Active flight plan (departure/destination) read from the simulator.
     private volatile ActiveFlightPlan? _plan;
@@ -130,6 +137,32 @@ public sealed class SimConnectClient : ISimulatorClient
     }
 
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
+
+    /// <summary>
+    /// Switches the simulator camera (experimental, spec §12). Executed on the
+    /// SimConnect thread; the sim pilot always keeps manual camera control.
+    /// </summary>
+    public bool TrySetCameraView(int view)
+    {
+        if (ConnectionState != SimulatorConnectionState.Connected
+            || view < 1 || view > CameraStates.Length)
+        {
+            return false;
+        }
+
+        int state = CameraStates[view - 1];
+        _pendingActions.Enqueue(sim =>
+        {
+            sim.SetDataOnSimObject(
+                SimConnectDefinitions.Definitions.CameraState,
+                SimConnect.SIMCONNECT_OBJECT_ID_USER,
+                SIMCONNECT_DATA_SET_FLAG.DEFAULT,
+                new CameraStateStruct { State = state });
+            Log.Info("SimConnect", $"Camera view {view} requested (CAMERA STATE {state}).");
+        });
+        _simEvent?.Set();
+        return true;
+    }
 
     // ----- Dedicated SimConnect thread -----
 
@@ -246,6 +279,7 @@ public sealed class SimConnectClient : ISimulatorClient
 
                 SimConnectDefinitions.RegisterTelemetryDefinition(sim);
                 SimConnectDefinitions.RegisterAirportFacilityDefinition(sim);
+                SimConnectDefinitions.RegisterCameraDefinition(sim);
 
                 sim.SubscribeToSystemEvent(SimConnectDefinitions.SystemEvents.FlightPlanActivated, "FlightPlanActivated");
                 sim.SubscribeToSystemEvent(SimConnectDefinitions.SystemEvents.FlightPlanDeactivated, "FlightPlanDeactivated");
@@ -268,6 +302,19 @@ public sealed class SimConnectClient : ISimulatorClient
                     if (simEvent.WaitOne(1000))
                     {
                         sim.ReceiveMessage();
+                    }
+
+                    // Execute queued cross-thread actions (e.g. camera changes).
+                    while (_pendingActions.TryDequeue(out var action))
+                    {
+                        try
+                        {
+                            action(sim);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Warn("SimConnect", $"Queued action failed: {ex.Message}");
+                        }
                     }
 
                     // The sim does not always announce World Map plans over SimConnect

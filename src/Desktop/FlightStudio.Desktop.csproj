@@ -12,6 +12,7 @@
     <Version>0.1.0</Version>
     <Product>FLYmate Studio</Product>
     <Company>FLYmate</Company>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
     <ApplicationManifest></ApplicationManifest>
   </PropertyGroup>
 
@@ -20,6 +21,7 @@
     <ProjectReference Include="..\SimConnectAdapter\FlightStudio.SimConnectAdapter.csproj" />
     <ProjectReference Include="..\LocalServer\FlightStudio.LocalServer.csproj" />
   <ProjectReference Include="..\Audio\FlightStudio.Audio.csproj" />
+  <ProjectReference Include="..\Chat\FlightStudio.Chat.csproj" />
   </ItemGroup>
 
   <ItemGroup>

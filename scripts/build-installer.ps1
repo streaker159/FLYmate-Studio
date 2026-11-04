@@ -36,6 +36,7 @@ vpk pack `
     --mainExe FLYmateStudio.exe `
     --packTitle "FLYmate Studio" `
     --runtime win-x64 `
+    --icon (Join-Path $root "assets\app.ico") `
     --outputDir $releaseDir
 if ($LASTEXITCODE -ne 0) { throw "vpk pack failed." }
 

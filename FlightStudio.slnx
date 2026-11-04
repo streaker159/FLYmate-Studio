@@ -3,6 +3,9 @@
   <Folder Name="/src/Audio/">
     <Project Path="src/Audio/FlightStudio.Audio.csproj" />
   </Folder>
+  <Folder Name="/src/Chat/">
+    <Project Path="src/Chat/FlightStudio.Chat.csproj" />
+  </Folder>
   <Folder Name="/src/Core/">
     <Project Path="src/Core/FlightStudio.Core.csproj" />
   </Folder>

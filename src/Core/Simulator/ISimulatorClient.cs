@@ -26,6 +26,13 @@ public interface ISimulatorClient : IAsyncDisposable
     /// <summary>Latest telemetry snapshot, or null before the first update.</summary>
     TelemetrySnapshot? Latest { get; }
 
+    /// <summary>
+    /// Requests a camera view change (1–5 → cockpit/external/drone/fixed/environment).
+    /// Returns false when unsupported or not connected. Experimental (spec §12):
+    /// the simulator operator always retains manual camera control.
+    /// </summary>
+    bool TrySetCameraView(int view);
+
     event EventHandler<SimulatorConnectionState>? ConnectionStateChanged;
 
     event EventHandler<TelemetrySnapshot>? TelemetryReceived;

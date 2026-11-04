@@ -22,7 +22,6 @@ public partial class MainWindow : Window
     private readonly OverlayServer _overlayServer;
     private readonly FlightPhaseEngine _phaseEngine = new();
     private ISimulatorClient? _client;
-    private bool _viewerControlsEnabled = true;
 
     // Overlay Studio state
     private OverlayConfig? _selOverlay;
@@ -67,6 +66,7 @@ public partial class MainWindow : Window
         InitStudioCombos();
         LoadOverlayList();
         InitSoundboard();
+        InitChat();
 
         Loaded += OnLoaded;
         Closed += async (_, _) =>
@@ -144,7 +144,7 @@ public partial class MainWindow : Window
 
         UpdatePreviewAspect();
 
-        var url = _overlayServer.OverlayUrl(_selOverlay.Id) + "?edit=1";
+        var url = _overlayServer.OverlayUrl(_selOverlay.Id) + "?edit=1&sample=1";
         if (PreviewWeb.Source?.ToString() != url)
         {
             PreviewWeb.Source = new Uri(url);
@@ -152,6 +152,38 @@ public partial class MainWindow : Window
     }
 
     private void OnPreviewFrameSizeChanged(object sender, SizeChangedEventArgs e) => UpdatePreviewAspect();
+
+    /// <summary>
+    /// Suspends the preview browser while other tabs are active — it holds the
+    /// most memory in the app and is only useful inside Overlay Studio.
+    /// </summary>
+    private async void OnMainTabChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_previewReady || e.Source != MainTabs)
+        {
+            return;
+        }
+
+        bool onStudio = MainTabs.SelectedIndex == 1;
+
+        try
+        {
+            if (onStudio)
+            {
+                PreviewWeb.Visibility = Visibility.Visible;
+                PreviewWeb.CoreWebView2?.Resume();
+            }
+            else if (PreviewWeb.CoreWebView2 is { } core)
+            {
+                PreviewWeb.Visibility = Visibility.Hidden;
+                await core.TrySuspendAsync();
+            }
+        }
+        catch (Exception)
+        {
+            // Suspension is a best-effort optimisation.
+        }
+    }
 
     /// <summary>
     /// Keeps the preview window at the canvas aspect ratio (e.g. 16:9 for 1080p)
@@ -383,17 +415,9 @@ public partial class MainWindow : Window
         timer.Start();
     }
 
-    private void OnDisableViewerControls(object sender, RoutedEventArgs e)
+    private void OnDisableViewerControls_Removed()
     {
-        // Global kill switch (spec §2/§9). Command engine arrives in Phase 3;
-        // the switch state is maintained now so the engine can honour it.
-        _viewerControlsEnabled = !_viewerControlsEnabled;
-        DisableViewerControlsButton.Content = _viewerControlsEnabled
-            ? "Disable All Viewer Controls"
-            : "Viewer Controls DISABLED — click to re-enable";
-        DisableViewerControlsButton.Background = _viewerControlsEnabled
-            ? (Brush)FindResource("Brush.Bad")
-            : (Brush)FindResource("Brush.Warn");
+        // Replaced by the chat-store-backed implementation in MainWindowChat.cs.
     }
 
     // ----- Dashboard UI updates -----

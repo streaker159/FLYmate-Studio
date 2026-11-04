@@ -72,6 +72,18 @@ public sealed class MockSimulatorClient : ISimulatorClient
 
     public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
 
+    /// <summary>Mock camera change: logged only (no simulator attached).</summary>
+    public bool TrySetCameraView(int view)
+    {
+        if (ConnectionState != SimulatorConnectionState.Connected || view is < 1 or > 5)
+        {
+            return false;
+        }
+
+        Core.Diagnostics.Log.Info("MockSim", $"Camera view {view} requested (mock, no-op).");
+        return true;
+    }
+
     private async Task RunAsync(CancellationToken token)
     {
         while (!token.IsCancellationRequested)

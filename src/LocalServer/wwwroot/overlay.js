@@ -24,8 +24,50 @@
 
   // Edit mode: enabled inside the Overlay Studio live preview (?edit=1).
   var editMode = new URLSearchParams(location.search).has("edit");
+  // Sample mode: preview renders static demo data instead of live telemetry
+  // (saves CPU — the preview only needs to show layout/styling).
+  var sampleMode = new URLSearchParams(location.search).has("sample");
   if (editMode) {
     document.body.classList.add("edit");
+  }
+
+  function samplePayload() {
+    function f(v) { return { value: v, availability: "Live" }; }
+    return {
+      type: "telemetry",
+      flightPhase: "Climb",
+      fields: {
+        aircraftTitle: f("Sample Aircraft A320"),
+        tailNumber: f("FM-DEMO"),
+        indicatedAirspeedKnots: f(254),
+        trueAirspeedKnots: f(291),
+        groundSpeedKnots: f(288),
+        indicatedAltitudeFeet: f(12500),
+        heightAboveGroundFeet: f(11800),
+        verticalSpeedFpm: f(1800),
+        magneticHeadingDegrees: f(245),
+        onGround: f(false),
+        fuelPercent: f(68.4),
+        gearDown: f(false),
+        autopilotOn: f(true),
+        seatbeltSignOn: f(true),
+        windDirectionDegrees: f(240),
+        windSpeedKnots: f(12),
+        outsideAirTempCelsius: f(-8.5),
+        localTime: f("14:32"),
+        utcTime: f("12:32Z"),
+        flightNumber: f("FM001"),
+        airlineName: f("FLYmate Air"),
+        departureIcao: f("KSEA"),
+        destinationIcao: f("KPDX"),
+        distanceRemainingNm: f(74),
+        flightProgressPercent: f(42),
+        ete: f("18m"),
+        eta: f("12:50Z"),
+        etaLocal: f("14:50"),
+        elapsedTime: f("13m")
+      }
+    };
   }
   var drag = null;            // active drag/resize state
 
@@ -210,6 +252,7 @@
     });
 
     if (lastPayload) update(lastPayload);
+    else if (sampleMode) update(samplePayload());
   }
 
   // ----- Edit mode: drag to move, corner handle to resize -----
@@ -349,9 +392,11 @@
 
     if (staleTimer) clearTimeout(staleTimer);
     hideStatus();
-    staleTimer = setTimeout(function () {
-      showStatus("Telemetry stale");
-    }, 5000);
+    if (!sampleMode) {
+      staleTimer = setTimeout(function () {
+        showStatus("Telemetry stale");
+      }, 5000);
+    }
   }
 
   // ----- Config loading -----
@@ -365,6 +410,7 @@
       .then(function (cfg) {
         config = cfg;
         render();
+        if (sampleMode) update(samplePayload());
       })
       .catch(function () {
         showStatus("Overlay not found — check the URL in Flight Studio");
@@ -387,7 +433,7 @@
         if (!msg || !msg.type) return;
 
         if (msg.type === "telemetry" && msg.fields) {
-          update(msg);
+          if (!sampleMode) update(msg);
         } else if (msg.type === "config" && msg.overlay && config
           && msg.overlay.id === config.id) {
           config = msg.overlay;
