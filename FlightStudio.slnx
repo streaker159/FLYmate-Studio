@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/FlightStudio.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/Desktop/">
+    <Project Path="src/Desktop/FlightStudio.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/src/LocalServer/">
+    <Project Path="src/LocalServer/FlightStudio.LocalServer.csproj" />
+  </Folder>
+  <Folder Name="/src/SimConnectAdapter/">
+    <Project Path="src/SimConnectAdapter/FlightStudio.SimConnectAdapter.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Unit/">
+    <Project Path="tests/Unit/FlightStudio.Tests.Unit.csproj" />
+  </Folder>
+</Solution>

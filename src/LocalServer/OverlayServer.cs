@@ -1,0 +1,225 @@
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using FlightStudio.Core.FlightPhases;
+using FlightStudio.Core.Simulator;
+using FlightStudio.Core.Telemetry;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
+
+namespace FlightStudio.LocalServer;
+
+/// <summary>
+/// Loopback-only HTTP + WebSocket server that serves transparent browser-source
+/// overlays and pushes telemetry to connected clients (spec §7).
+/// Rendering is fully decoupled from simulator communication: a slow browser
+/// client can never block telemetry collection — sends are fire-and-forget per
+/// client with per-client send serialisation.
+/// </summary>
+public sealed class OverlayServer : IAsyncDisposable
+{
+    public const int DefaultPort = 8787;
+
+    private WebApplication? _app;
+    private readonly List<ClientConnection> _clients = [];
+    private readonly object _clientsLock = new();
+    private string _latestJson = "{}";
+
+    public int Port { get; private set; } = DefaultPort;
+
+    public bool IsRunning => _app is not null;
+
+    public string FullOverlayUrl => $"http://127.0.0.1:{Port}/overlay";
+
+    public string DiagnosticsUrl => $"http://127.0.0.1:{Port}/diagnostics";
+
+    public int ConnectedClientCount
+    {
+        get { lock (_clientsLock) { return _clients.Count; } }
+    }
+
+    public event EventHandler? StateChanged;
+
+    public async Task StartAsync(int port = DefaultPort, CancellationToken cancellationToken = default)
+    {
+        if (_app is not null)
+        {
+            return;
+        }
+
+        Port = port;
+
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+
+        // Security: bind to loopback only (spec §7).
+        builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
+
+        var app = builder.Build();
+
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
+
+        var webRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (Directory.Exists(webRoot))
+        {
+            app.UseDefaultFiles();
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(webRoot),
+            });
+        }
+
+        app.MapGet("/overlay", () => Results.File(
+            Path.Combine(webRoot, "overlay.html"), "text/html"));
+
+        app.MapGet("/diagnostics", () => Results.Json(new
+        {
+            status = "running",
+            port = Port,
+            connectedClients = ConnectedClientCount,
+            overlayUrl = FullOverlayUrl,
+            utcTime = DateTimeOffset.UtcNow,
+        }));
+
+        app.Map("/ws/telemetry", HandleWebSocketAsync);
+
+        await app.StartAsync(cancellationToken).ConfigureAwait(false);
+        _app = app;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task StopAsync()
+    {
+        var app = _app;
+        if (app is null)
+        {
+            return;
+        }
+
+        _app = null;
+
+        lock (_clientsLock)
+        {
+            _clients.Clear();
+        }
+
+        await app.StopAsync().ConfigureAwait(false);
+        await app.DisposeAsync().ConfigureAwait(false);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
+
+    /// <summary>
+    /// Publish a telemetry snapshot (plus the detected flight phase) to all clients.
+    /// Never blocks the caller on slow clients.
+    /// </summary>
+    public void Publish(TelemetrySnapshot snapshot, FlightPhase phase, string sourceName)
+    {
+        var payload = TelemetryPayload.From(snapshot, phase, sourceName);
+        _latestJson = JsonSerializer.Serialize(payload, TelemetryJson.Options);
+
+        ClientConnection[] clients;
+        lock (_clientsLock)
+        {
+            clients = [.. _clients];
+        }
+
+        foreach (var client in clients)
+        {
+            client.TrySend(_latestJson);
+        }
+    }
+
+    private async Task HandleWebSocketAsync(HttpContext context)
+    {
+        if (!context.WebSockets.IsWebSocketRequest)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
+        var client = new ClientConnection(socket);
+
+        lock (_clientsLock)
+        {
+            _clients.Add(client);
+        }
+
+        StateChanged?.Invoke(this, EventArgs.Empty);
+
+        try
+        {
+            // Send the latest state immediately so new overlays render at once.
+            client.TrySend(_latestJson);
+
+            // Keep the connection open; we only push, but must drain client frames.
+            var buffer = new byte[1024];
+            while (socket.State == WebSocketState.Open)
+            {
+                var result = await socket.ReceiveAsync(buffer, context.RequestAborted).ConfigureAwait(false);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    break;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Client disconnected abruptly — normal for browser sources.
+        }
+        finally
+        {
+            lock (_clientsLock)
+            {
+                _clients.Remove(client);
+            }
+
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private sealed class ClientConnection(WebSocket socket)
+    {
+        private readonly SemaphoreSlim _sendLock = new(1, 1);
+
+        public void TrySend(string json)
+        {
+            if (socket.State != WebSocketState.Open)
+            {
+                return;
+            }
+
+            _ = SendAsync(json);
+        }
+
+        private async Task SendAsync(string json)
+        {
+            if (!await _sendLock.WaitAsync(0).ConfigureAwait(false))
+            {
+                // A send is already in flight; drop this frame for the slow client
+                // rather than queueing unboundedly.
+                return;
+            }
+
+            try
+            {
+                var bytes = Encoding.UTF8.GetBytes(json);
+                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Socket failed; the receive loop will clean up.
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+    }
+}

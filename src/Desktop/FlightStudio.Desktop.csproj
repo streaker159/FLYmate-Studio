@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>FlightStudio.Desktop</RootNamespace>
+    <AssemblyName>FlightStudio</AssemblyName>
+    <ApplicationManifest></ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\FlightStudio.Core.csproj" />
+    <ProjectReference Include="..\SimConnectAdapter\FlightStudio.SimConnectAdapter.csproj" />
+    <ProjectReference Include="..\LocalServer\FlightStudio.LocalServer.csproj" />
+  </ItemGroup>
+
+</Project>
