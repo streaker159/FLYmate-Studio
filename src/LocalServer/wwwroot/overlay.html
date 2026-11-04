@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Flight Studio Overlay</title>
+<title>FLYmate Studio Overlay</title>
 <style>
   /* Transparent canvas for OBS/Streamlabs Browser Sources */
   html, body {
@@ -14,6 +14,13 @@
     overflow: hidden;
     font-family: "Segoe UI", system-ui, sans-serif;
     user-select: none;
+  }
+
+  /* Fixed-size design canvas, scaled to fit the browser source.
+     A 1920×1080 overlay therefore looks identical at any source size. */
+  #canvas {
+    position: absolute;
+    transform-origin: 0 0;
   }
 
   .panel {
@@ -95,7 +102,8 @@
 </style>
 </head>
 <body>
-  <div id="status">Waiting for Flight Studio…</div>
+  <div id="status">Waiting for FLYmate Studio…</div>
+  <div id="canvas"></div>
 <script src="/overlay.js"></script>
 </body>
 </html>

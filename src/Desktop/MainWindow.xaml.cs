@@ -23,6 +23,8 @@ public partial class MainWindow : Window
     private OverlayConfig? _selOverlay;
     private PanelConfig? _selPanel;
     private bool _suppressUi;
+    private DispatcherTimer? _applyTimer;
+    private bool _previewReady;
 
     private static readonly (string Label, int W, int H)[] SizePresets =
     [
@@ -87,6 +89,58 @@ public partial class MainWindow : Window
         }
 
         UpdateOverlayStatus();
+        await InitPreviewAsync();
+    }
+
+    private async Task InitPreviewAsync()
+    {
+        try
+        {
+            PreviewWeb.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 20, 26, 40);
+            await PreviewWeb.EnsureCoreWebView2Async();
+            PreviewWeb.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
+            PreviewWeb.CoreWebView2.Settings.IsZoomControlEnabled = false;
+            _previewReady = true;
+            UpdatePreview();
+        }
+        catch (Exception ex)
+        {
+            PreviewHint.Text = $"preview unavailable: {ex.Message}";
+        }
+    }
+
+    private void UpdatePreview()
+    {
+        if (!_previewReady || _selOverlay is null || !_overlayServer.IsRunning)
+        {
+            return;
+        }
+
+        var url = _overlayServer.OverlayUrl(_selOverlay.Id);
+        if (PreviewWeb.Source?.ToString() != url)
+        {
+            PreviewWeb.Source = new Uri(url);
+        }
+    }
+
+    /// <summary>
+    /// Debounced live apply: edits broadcast to the preview and all connected
+    /// overlays ~250 ms after the last change. Save &amp; Apply persists to disk.
+    /// </summary>
+    private void ScheduleLiveApply()
+    {
+        if (_applyTimer is null)
+        {
+            _applyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _applyTimer.Tick += (_, _) =>
+            {
+                _applyTimer!.Stop();
+                BroadcastConfigs();
+            };
+        }
+
+        _applyTimer.Stop();
+        _applyTimer.Start();
     }
 
     // ----- Simulator source control -----
@@ -170,7 +224,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Overlay server error: {ex.Message}", "Flight Studio",
+            MessageBox.Show(this, $"Overlay server error: {ex.Message}", "FLYmate Studio",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
@@ -261,6 +315,7 @@ public partial class MainWindow : Window
         OverlayToggleButton.Content = running ? "Stop Overlay Server" : "Start Overlay Server";
         CopyUrlButton.IsEnabled = running;
         UpdateStudioUrl();
+        UpdatePreview();
     }
 
     private static string Format(TelemetryValue<double> v, string format) =>
@@ -342,6 +397,7 @@ public partial class MainWindow : Window
         _selOverlay = (OverlayConfig)item.Tag;
         EditorRoot.IsEnabled = true;
         LoadOverlayEditor();
+        UpdatePreview();
     }
 
     private void LoadOverlayEditor()
@@ -463,6 +519,8 @@ public partial class MainWindow : Window
         {
             item.Content = _selOverlay.Name;
         }
+
+        ScheduleLiveApply();
     }
 
     private void OnSizePresetChanged(object sender, SelectionChangedEventArgs e)
@@ -481,6 +539,7 @@ public partial class MainWindow : Window
         WidthBox.Text = w.ToString();
         HeightBox.Text = h.ToString();
         _suppressUi = false;
+        ScheduleLiveApply();
     }
 
     private void OnSizeBoxChanged(object sender, TextChangedEventArgs e)
@@ -503,6 +562,7 @@ public partial class MainWindow : Window
         _suppressUi = true;
         SyncSizePreset();
         _suppressUi = false;
+        ScheduleLiveApply();
     }
 
     private void OnCopyStudioUrl(object sender, RoutedEventArgs e)
@@ -558,7 +618,7 @@ public partial class MainWindow : Window
 
         var result = MessageBox.Show(this,
             $"Delete overlay \"{_selOverlay.Name}\"? Browser sources using its URL will stop displaying data.",
-            "Flight Studio", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            "FLYmate Studio", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         if (result != MessageBoxResult.Yes)
         {
@@ -639,6 +699,7 @@ public partial class MainWindow : Window
 
         _selPanel.ShowLabels = ShowLabelsCheck.IsChecked == true;
         _selPanel.ShowBorder = ShowBorderCheck.IsChecked == true;
+        ScheduleLiveApply();
     }
 
     private void OnRadiusChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -654,6 +715,7 @@ public partial class MainWindow : Window
         }
 
         _selPanel.CornerRadius = (int)e.NewValue;
+        ScheduleLiveApply();
     }
 
     // ----- Colour editors -----
@@ -712,6 +774,7 @@ public partial class MainWindow : Window
             {
                 set(hex);
                 preview.Background = ToBrush(hex);
+                ScheduleLiveApply();
             }
         };
         row.Children.Add(hexBox);
@@ -766,6 +829,8 @@ public partial class MainWindow : Window
         {
             _selPanel.OffsetY = y;
         }
+
+        ScheduleLiveApply();
     }
 
     private void OnScaleChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -781,6 +846,7 @@ public partial class MainWindow : Window
         }
 
         _selPanel.Scale = Math.Round(e.NewValue, 2);
+        ScheduleLiveApply();
     }
 
     private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -796,6 +862,7 @@ public partial class MainWindow : Window
         }
 
         _selPanel.BackgroundOpacity = Math.Round(e.NewValue, 2);
+        ScheduleLiveApply();
     }
 
     private void OnFieldToggled(object sender, RoutedEventArgs e)
@@ -815,6 +882,8 @@ public partial class MainWindow : Window
         _selPanel.Fields = [.. TelemetryFieldCatalogue.All
             .Where(d => selected.Contains(d.Key))
             .Select(d => d.Key)];
+
+        ScheduleLiveApply();
     }
 
     // ----- Save -----

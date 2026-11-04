@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <RootNamespace>FlightStudio.Desktop</RootNamespace>
-    <AssemblyName>FlightStudio</AssemblyName>
+    <AssemblyName>FLYmateStudio</AssemblyName>
     <ApplicationManifest></ApplicationManifest>
   </PropertyGroup>
 
@@ -24,6 +24,10 @@
     <Reference Include="Microsoft.FlightSimulator.SimConnect">
       <HintPath>..\SimConnectAdapter\libs\Microsoft.FlightSimulator.SimConnect.dll</HintPath>
     </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
 
 </Project>

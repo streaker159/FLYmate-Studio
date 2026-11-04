@@ -1,8 +1,8 @@
-# Flight Studio
+# FLYmate Studio
 
 Commercial Windows desktop application for Microsoft Flight Simulator 2024 content creators.
 
-Flight Studio combines simulator telemetry, configurable streaming overlays, interactive live
+FLYmate Studio combines simulator telemetry, configurable streaming overlays, interactive live
 chat commands, an audio soundboard, cabin announcements, camera control, optional viewer
 challenges, and custom in-simulator EFB tablet applications — all in one app.
 

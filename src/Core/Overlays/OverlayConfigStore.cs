@@ -25,9 +25,20 @@ public sealed class OverlayConfigStore
 
     public OverlayConfigStore(string? path = null)
     {
-        _path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "FlightStudio", "overlays.json");
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        _path = path ?? Path.Combine(appData, "FLYmate Studio", "overlays.json");
+
+        // One-time migration from the pre-rename settings folder.
+        if (path is null && !File.Exists(_path))
+        {
+            var legacy = Path.Combine(appData, "FlightStudio", "overlays.json");
+            if (File.Exists(legacy))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+                File.Copy(legacy, _path);
+            }
+        }
+
         Load();
     }
 

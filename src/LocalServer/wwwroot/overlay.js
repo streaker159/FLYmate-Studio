@@ -1,12 +1,14 @@
-// Flight Studio overlay client.
+// FLYmate Studio overlay client.
 // Loads its overlay configuration from /api/overlays/{id}, renders the
-// configured panels, and updates values from the telemetry WebSocket.
+// configured panels on a fixed-size canvas scaled to the browser source,
+// and updates values from the telemetry WebSocket.
 // Config edits in Overlay Studio are pushed live — no reload needed.
 
 (function () {
   "use strict";
 
   var statusEl = document.getElementById("status");
+  var canvasEl = document.getElementById("canvas");
   var reconnectDelayMs = 1000;
   var maxReconnectDelayMs = 10000;
   var staleTimer = null;
@@ -57,6 +59,22 @@
     return s;
   }
 
+  // ----- Canvas scaling -----
+
+  // Render at the configured design size (e.g. 1920×1080) and scale to fit
+  // the actual browser-source window so proportions are always correct.
+  function rescale() {
+    if (!config) return;
+    var s = Math.min(window.innerWidth / config.width, window.innerHeight / config.height);
+    canvasEl.style.width = config.width + "px";
+    canvasEl.style.height = config.height + "px";
+    canvasEl.style.transform = "scale(" + s + ")";
+    canvasEl.style.left = ((window.innerWidth - config.width * s) / 2) + "px";
+    canvasEl.style.top = ((window.innerHeight - config.height * s) / 2) + "px";
+  }
+
+  window.addEventListener("resize", rescale);
+
   function render() {
     // Remove previous panels.
     Array.prototype.slice.call(document.querySelectorAll(".panel")).forEach(function (el) {
@@ -65,6 +83,7 @@
     valueEls = {};
 
     if (!config) return;
+    rescale();
 
     config.panels.forEach(function (panel) {
       var div = document.createElement("div");
@@ -155,7 +174,7 @@
         valueEls[field.key].push({ el: value, def: field });
       });
 
-      document.body.appendChild(div);
+      document.getElementById("canvas").appendChild(div);
     });
 
     if (lastPayload) update(lastPayload);
@@ -258,7 +277,7 @@
     };
 
     ws.onclose = function () {
-      showStatus("Waiting for Flight Studio…");
+      showStatus("Waiting for FLYmate Studio…");
       setTimeout(connect, reconnectDelayMs);
       reconnectDelayMs = Math.min(reconnectDelayMs * 2, maxReconnectDelayMs);
     };

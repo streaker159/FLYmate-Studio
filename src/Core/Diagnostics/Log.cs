@@ -2,7 +2,7 @@ namespace FlightStudio.Core.Diagnostics;
 
 /// <summary>
 /// Minimal thread-safe file logger (spec §1.7: logs and diagnostics).
-/// Writes to %APPDATA%\FlightStudio\logs\flightstudio.log. Never throws.
+/// Writes to %APPDATA%\FLYmate Studio\logs\flymatestudio.log. Never throws.
 /// </summary>
 public static class Log
 {
@@ -10,9 +10,9 @@ public static class Log
 
     public static string LogDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "FlightStudio", "logs");
+        "FLYmate Studio", "logs");
 
-    public static string LogFilePath => Path.Combine(LogDirectory, "flightstudio.log");
+    public static string LogFilePath => Path.Combine(LogDirectory, "flymatestudio.log");
 
     public static void Info(string source, string message) => Write("INFO ", source, message);
 

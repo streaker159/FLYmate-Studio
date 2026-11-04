@@ -39,11 +39,11 @@ public class OverlayServerTests
 
             // 2. Overlay pages are served for default and per-id URLs.
             var html = await http.GetStringAsync($"http://127.0.0.1:{TestPort}/overlay");
-            Assert.Contains("Flight Studio Overlay", html);
+            Assert.Contains("FLYmate Studio Overlay", html);
 
             var overlayId = store.Overlays[0].Id;
             var htmlById = await http.GetStringAsync($"http://127.0.0.1:{TestPort}/overlay/{overlayId}");
-            Assert.Contains("Flight Studio Overlay", htmlById);
+            Assert.Contains("FLYmate Studio Overlay", htmlById);
 
             // 3. Config API returns the overlay with resolved field definitions.
             var config = await http.GetFromJsonAsync<JsonElement>(

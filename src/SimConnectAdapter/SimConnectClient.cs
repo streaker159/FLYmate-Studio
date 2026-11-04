@@ -20,7 +20,7 @@ namespace FlightStudio.SimConnectAdapter;
 /// </summary>
 public sealed class SimConnectClient : ISimulatorClient
 {
-    private const string AppName = "Flight Studio";
+    private const string AppName = "FLYmate Studio";
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
 
     public string Name => "MSFS 2024 (SimConnect)";
