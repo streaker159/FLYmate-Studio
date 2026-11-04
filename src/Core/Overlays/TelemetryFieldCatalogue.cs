@@ -55,6 +55,7 @@ public static class TelemetryFieldCatalogue
         new("onGround", "On ground", "", 0, false),
         new("gearDown", "Gear down", "", 0, false),
         new("autopilotOn", "Autopilot", "", 0, false),
+        new("seatbeltSignOn", "Seatbelt sign", "", 0, false),
 
         // Environment
         new("windDirectionDegrees", "Wind direction", "°", 0, false),

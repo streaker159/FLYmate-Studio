@@ -38,6 +38,7 @@ public sealed record TelemetrySnapshot
     public TelemetryValue<double> FlapsPercent { get; init; } = TelemetryValue<double>.Disconnected();
     public TelemetryValue<bool> ParkingBrakeOn { get; init; } = TelemetryValue<bool>.Disconnected();
     public TelemetryValue<bool> AutopilotOn { get; init; } = TelemetryValue<bool>.Disconnected();
+    public TelemetryValue<bool> SeatbeltSignOn { get; init; } = TelemetryValue<bool>.Disconnected();
 
     // ----- Environment -----
     public TelemetryValue<double> WindDirectionDegrees { get; init; } = TelemetryValue<double>.Disconnected();

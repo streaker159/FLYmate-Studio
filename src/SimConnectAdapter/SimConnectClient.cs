@@ -461,6 +461,7 @@ public sealed class SimConnectClient : ISimulatorClient
         OutsideAirTempCelsius = TelemetryValue<double>.Live(Math.Round(t.AmbientTemperatureCelsius, 1), now),
         SimLocalTimeSeconds = TelemetryValue<double>.Live(t.LocalTimeSeconds, now),
         SimZuluTimeSeconds = TelemetryValue<double>.Live(t.ZuluTimeSeconds, now),
+        SeatbeltSignOn = TelemetryValue<bool>.Live(t.SeatbeltSignOn != 0, now),
         // Route data from the simulator's active flight plan (Live) and values
         // Flight Studio derives from it (Calculated). Honest Unsupported otherwise.
         DepartureIcao = !string.IsNullOrEmpty(plan?.DepartureIcao)

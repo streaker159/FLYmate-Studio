@@ -52,6 +52,17 @@ public sealed class OverlayServer : IAsyncDisposable
 
     public event EventHandler? StateChanged;
 
+    // ----- Soundboard trigger API (wired by the desktop app) -----
+
+    /// <summary>Plays a pad by id; returns false when unknown. Loopback-only access.</summary>
+    public Func<string, bool>? PlaySoundPad { get; set; }
+
+    /// <summary>Stops all soundboard playback.</summary>
+    public Action? StopAllSounds { get; set; }
+
+    /// <summary>Lists pads for integrations (id, name, hotkey).</summary>
+    public Func<IEnumerable<object>>? ListSoundPads { get; set; }
+
     public async Task StartAsync(int port = DefaultPort, CancellationToken cancellationToken = default)
     {
         if (_app is not null)
@@ -119,6 +130,22 @@ public sealed class OverlayServer : IAsyncDisposable
         }));
 
         app.Map("/ws/telemetry", HandleWebSocketAsync);
+
+        // Soundboard trigger API for Stream Deck (Companion / web-request plugins)
+        // and other local integrations. Loopback-only (server binds 127.0.0.1).
+        app.MapGet("/api/soundboard", () => Results.Json(
+            ListSoundPads?.Invoke() ?? [], TelemetryJson.Options));
+
+        app.MapMethods("/api/soundboard/play/{id}", ["GET", "POST"], (string id) =>
+            PlaySoundPad?.Invoke(id) == true
+                ? Results.Json(new { ok = true, id })
+                : Results.NotFound(new { ok = false, id }));
+
+        app.MapMethods("/api/soundboard/stop", ["GET", "POST"], () =>
+        {
+            StopAllSounds?.Invoke();
+            return Results.Json(new { ok = true });
+        });
 
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
         _app = app;

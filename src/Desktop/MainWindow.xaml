@@ -342,6 +342,137 @@
                     </Grid>
                 </Grid>
             </TabItem>
+            <!-- ============ SOUNDBOARD ============ -->
+            <TabItem Header="Soundboard">
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="300"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Sound library -->
+                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,14,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="Sound library" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <Button Content="＋ Import sounds" Click="OnImportSounds" Margin="0,0,8,8" Padding="10,6"/>
+                                <Button Content="▶ Preview" Click="OnPreviewSound" Margin="0,0,8,8" Padding="10,6"
+                                        Background="{StaticResource Brush.PanelBorder}"/>
+                                <Button Content="Remove" Click="OnRemoveSound" Padding="10,6" Margin="0,0,0,8"
+                                        Background="{StaticResource Brush.Bad}"/>
+                            </WrapPanel>
+                            <ListBox x:Name="SoundList" BorderThickness="0" Background="Transparent"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Master controls -->
+                        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="0,0,0,14">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="⛔  STOP ALL SOUNDS" Click="OnStopAllSounds"
+                                        Background="{StaticResource Brush.Bad}" Padding="16,9" FontWeight="SemiBold"/>
+                                <TextBlock Text="Master volume" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <TextBlock x:Name="MasterVolumeText" DockPanel.Dock="Right" Text="100%" Width="48"
+                                           VerticalAlignment="Center" TextAlignment="Right" Margin="0,0,20,0"
+                                           Foreground="{StaticResource Brush.TextMuted}"/>
+                                <Slider x:Name="MasterVolumeSlider" Minimum="0" Maximum="1" TickFrequency="0.05"
+                                        IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="OnMasterVolumeChanged"/>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Pads -->
+                        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <TextBlock Text="Sound pads — click to play" Style="{StaticResource MutedLabel}"/>
+                                    <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Content="＋ New Pad"
+                                            Click="OnAddPad" Padding="10,6"/>
+                                </DockPanel>
+                                <WrapPanel x:Name="PadsPanel"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Pad editor -->
+                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel x:Name="PadEditor" IsEnabled="False">
+                                    <TextBlock Text="Pad settings" Style="{StaticResource MutedLabel}" Margin="0,0,0,10"/>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="200"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Name" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                        <TextBox x:Name="PadNameBox" Grid.Row="0" Grid.Column="1" Margin="0,0,24,8" TextChanged="OnPadNameChanged"/>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="2" Text="Play mode" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                        <ComboBox x:Name="PadModeCombo" Grid.Row="0" Grid.Column="3" Width="180" HorizontalAlignment="Left"
+                                                  Margin="0,0,0,8" SelectionChanged="OnPadModeChanged" VerticalContentAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Hotkey" VerticalAlignment="Center" Margin="0,0,10,8"
+                                                   ToolTip="Press a key combo. Use the same combo in a Stream Deck 'Hotkey' action."/>
+                                        <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,0,24,8">
+                                            <Button DockPanel.Dock="Right" Content="✕" Padding="8,4" Margin="6,0,0,0" Click="OnClearHotkey"
+                                                    Background="{StaticResource Brush.PanelBorder}" ToolTip="Clear hotkey"/>
+                                            <TextBox x:Name="PadHotkeyBox" IsReadOnly="True" Text="click, then press keys…"
+                                                     PreviewKeyDown="OnHotkeyCapture" Foreground="{StaticResource Brush.TextMuted}"/>
+                                        </DockPanel>
+
+                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="Volume" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                        <DockPanel Grid.Row="1" Grid.Column="3" Margin="0,0,0,8" MaxWidth="320" HorizontalAlignment="Left" Width="320">
+                                            <TextBlock x:Name="PadVolumeText" DockPanel.Dock="Right" Text="100%" Width="44"
+                                                       VerticalAlignment="Center" TextAlignment="Right" Foreground="{StaticResource Brush.TextMuted}"/>
+                                            <Slider x:Name="PadVolumeSlider" Minimum="0" Maximum="1" TickFrequency="0.05"
+                                                    IsSnapToTickEnabled="True" ValueChanged="OnPadVolumeChanged"/>
+                                        </DockPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Linked sounds (played according to the mode)" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                                    <ItemsControl x:Name="PadSoundsPanel" Margin="0,0,0,12">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+
+                                    <TextBlock Text="Automatic flight-event triggers" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                                    <ItemsControl x:Name="PadTriggersPanel" Margin="0,0,0,12">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+
+                                    <TextBlock Text="Stream Deck / web trigger" Style="{StaticResource MutedLabel}" Margin="0,0,0,6"/>
+                                    <DockPanel Margin="0,0,0,12">
+                                        <Button DockPanel.Dock="Right" Content="Copy" Padding="10,5" Margin="10,0,0,0" Click="OnCopyPadUrl"/>
+                                        <TextBox x:Name="PadUrlBox" IsReadOnly="True" Foreground="{StaticResource Brush.TextMuted}"
+                                                 ToolTip="GET or POST this URL to trigger the pad (Stream Deck Companion, web-request plugins, etc.)"/>
+                                    </DockPanel>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="▶  Test pad" Click="OnTestPad" Margin="0,0,10,0" Padding="14,8"/>
+                                        <Button Content="Delete pad" Click="OnDeletePad" Padding="14,8" Background="{StaticResource Brush.Bad}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

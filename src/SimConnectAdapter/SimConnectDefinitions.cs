@@ -46,6 +46,7 @@ internal struct SimTelemetryStruct
     public double AmbientTemperatureCelsius;
     public double LocalTimeSeconds;
     public double ZuluTimeSeconds;
+    public double SeatbeltSignOn;
 }
 
 internal static class SimConnectDefinitions
@@ -94,6 +95,7 @@ internal static class SimConnectDefinitions
         sim.AddToDataDefinition(def, "AMBIENT TEMPERATURE", "celsius", F64, 0, SimConnect.SIMCONNECT_UNUSED);
         sim.AddToDataDefinition(def, "LOCAL TIME", "seconds", F64, 0, SimConnect.SIMCONNECT_UNUSED);
         sim.AddToDataDefinition(def, "ZULU TIME", "seconds", F64, 0, SimConnect.SIMCONNECT_UNUSED);
+        sim.AddToDataDefinition(def, "CABIN SEATBELTS ALERT SWITCH", "Bool", F64, 0, SimConnect.SIMCONNECT_UNUSED);
 
         sim.RegisterDataDefineStruct<SimTelemetryStruct>(def);
     }

@@ -211,6 +211,7 @@ public sealed class MockSimulatorClient : ISimulatorClient
             FlapsPercent = TelemetryValue<double>.Live(onGround && gs > 30 ? 25 : 0, now),
             ParkingBrakeOn = TelemetryValue<bool>.Live(parkingBrake, now),
             AutopilotOn = TelemetryValue<bool>.Live(!onGround && agl > 1000, now),
+            SeatbeltSignOn = TelemetryValue<bool>.Live(t is > 25 and < 170 or > 470 and < 590, now),
             WindDirectionDegrees = TelemetryValue<double>.Live(240, now),
             WindSpeedKnots = TelemetryValue<double>.Live(8, now),
             OutsideAirTempCelsius = TelemetryValue<double>.Live(Round1(15 - agl * 0.00198), now),

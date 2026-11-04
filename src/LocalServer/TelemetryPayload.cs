@@ -43,6 +43,7 @@ public sealed record TelemetryPayload
             ["fuelPercent"] = FieldPayload.From(s.FuelPercent),
             ["gearDown"] = FieldPayload.From(s.GearDown),
             ["autopilotOn"] = FieldPayload.From(s.AutopilotOn),
+            ["seatbeltSignOn"] = FieldPayload.From(s.SeatbeltSignOn),
             ["windDirectionDegrees"] = FieldPayload.From(s.WindDirectionDegrees),
             ["windSpeedKnots"] = FieldPayload.From(s.WindSpeedKnots),
             ["outsideAirTempCelsius"] = FieldPayload.From(s.OutsideAirTempCelsius),

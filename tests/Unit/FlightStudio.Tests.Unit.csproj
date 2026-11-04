@@ -18,6 +18,7 @@
     <ProjectReference Include="..\..\src\Core\FlightStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\SimConnectAdapter\FlightStudio.SimConnectAdapter.csproj" />
     <ProjectReference Include="..\..\src\LocalServer\FlightStudio.LocalServer.csproj" />
+    <ProjectReference Include="..\..\src\Audio\FlightStudio.Audio.csproj" />
   </ItemGroup>
 
 </Project>

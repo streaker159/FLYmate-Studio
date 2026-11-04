@@ -27,6 +27,17 @@ _Last updated: 2026-11-04_
   - Configs persist to `%APPDATA%\FlightStudio\overlays.json`; edits broadcast live over
     WebSocket to connected overlays without reloading browser sources.
 
+- **Phase 3 (started) — Soundboard Studio (verified working):**
+  - Media library: MP3/WAV import (copied into app media folder), durations, missing-file flags.
+  - Sound pads with playback modes: Single, Random (no immediate repeats), Sequential (chained),
+    Rotating, Shuffle (full-cycle coverage).
+  - Master × pad × file volume mixing; panic Stop All button.
+  - Triggers: pad click, global hotkeys (Stream Deck "Hotkey" action compatible),
+    local HTTP API (`/api/soundboard/play/{id}` — Stream Deck Companion / web-request plugins),
+    and automatic flight events (seatbelt sign on/off, gear, engines, parking brake,
+    takeoff, touchdown) via a transition detector that never fires on missing data.
+  - Soundboard works with or without the simulator (spec §10).
+
 ## In development
 
 - Phase 0 feasibility items that require the MSFS 2024 SDK (SDK not yet installed).

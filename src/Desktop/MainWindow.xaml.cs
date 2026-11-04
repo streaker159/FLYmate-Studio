@@ -66,6 +66,7 @@ public partial class MainWindow : Window
 
         InitStudioCombos();
         LoadOverlayList();
+        InitSoundboard();
 
         Loaded += OnLoaded;
         Closed += async (_, _) =>
@@ -315,6 +316,9 @@ public partial class MainWindow : Window
 
         // Push to overlays off the UI thread; update UI on the dispatcher.
         _overlayServer.Publish(snapshot, phase, sourceName);
+
+        // Automatic soundboard triggers (seatbelt sign, gear, touchdown, …).
+        HandleSoundTriggers(snapshot);
 
         Dispatcher.BeginInvoke(DispatcherPriority.Background, () => UpdateTelemetryUi(snapshot, phase));
     }
