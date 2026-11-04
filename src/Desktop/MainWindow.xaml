@@ -16,6 +16,8 @@
                     Background="{StaticResource Brush.Good}" Content="Viewer Commands: ENABLED"
                     Click="OnDisableViewerControls" FontWeight="SemiBold"
                     ToolTip="Master kill switch — instantly blocks every viewer-triggered command. Your own controls stay active."/>
+            <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="0,0,10,0"
+                    Background="{StaticResource Brush.PanelBorder}" Content="Profile" Click="OnProfile"/>
             <Button x:Name="UpdateButton" DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="0,0,10,0"
                     Background="{StaticResource Brush.PanelBorder}" Content="Check for updates"
                     Click="OnCheckForUpdates"/>
@@ -195,6 +197,16 @@
                                             <TextBox x:Name="OverlayUrlBox" IsReadOnly="True" Foreground="{StaticResource Brush.TextMuted}"/>
                                         </DockPanel>
                                     </Grid>
+                                    <WrapPanel Margin="0,12,0,4">
+                                        <CheckBox x:Name="UseManualRouteBox" Content="Use manual route" VerticalAlignment="Center" Margin="0,0,20,0" Click="OnRouteChanged"/>
+                                        <CheckBox x:Name="ShowRouteCitiesBox" Content="Show city names below airport codes" Click="OnRouteChanged"/>
+                                    </WrapPanel>
+                                    <WrapPanel IsEnabled="{Binding IsChecked, ElementName=UseManualRouteBox}">
+                                        <StackPanel Margin="0,4,12,0"><TextBlock Text="Departure ICAO"/><TextBox x:Name="DepartureCodeBox" CharacterCasing="Upper" MaxLength="4" Width="105" TextChanged="OnRouteChanged"/></StackPanel>
+                                        <StackPanel Margin="0,4,12,0"><TextBlock Text="Departure city"/><TextBox x:Name="DepartureCityBox" MaxLength="60" Width="150" TextChanged="OnRouteChanged"/></StackPanel>
+                                        <StackPanel Margin="0,4,12,0"><TextBlock Text="Destination ICAO"/><TextBox x:Name="DestinationCodeBox" CharacterCasing="Upper" MaxLength="4" Width="105" TextChanged="OnRouteChanged"/></StackPanel>
+                                        <StackPanel Margin="0,4,12,0"><TextBlock Text="Destination city"/><TextBox x:Name="DestinationCityBox" MaxLength="60" Width="150" TextChanged="OnRouteChanged"/></StackPanel>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Border>
 

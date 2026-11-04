@@ -11,6 +11,12 @@ public sealed record OverlayClientDto(
     string Name,
     int Width,
     int Height,
+    bool UseManualRoute,
+    bool ShowRouteCities,
+    string DepartureCode,
+    string DestinationCode,
+    string DepartureCity,
+    string DestinationCity,
     List<PanelClientDto> Panels)
 {
     public static OverlayClientDto From(OverlayConfig o) => new(
@@ -18,6 +24,12 @@ public sealed record OverlayClientDto(
         o.Name,
         o.Width,
         o.Height,
+        o.UseManualRoute,
+        o.ShowRouteCities,
+        o.DepartureCode,
+        o.DestinationCode,
+        o.DepartureCity,
+        o.DestinationCity,
         [.. o.Panels.Select(PanelClientDto.From)]);
 }
 

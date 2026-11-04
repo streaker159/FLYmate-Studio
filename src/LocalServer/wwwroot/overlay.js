@@ -132,6 +132,21 @@
 
   window.addEventListener("resize", rescale);
 
+  function appendRouteCity(container, key) {
+    if (!config.useManualRoute || !config.showRouteCities) return;
+    var dep = config.departureCode && config.departureCity;
+    var dst = config.destinationCode && config.destinationCity;
+    var city;
+    if (key === "departureIcao") city = dep;
+    if (key === "destinationIcao") city = dst;
+    if (key === "route" && (dep || dst)) city = (dep || "—") + " → " + (dst || "—");
+    if (!city) return;
+    var caption = document.createElement("small");
+    caption.className = "route-city";
+    caption.textContent = city;
+    container.appendChild(caption);
+  }
+
   function render() {
     // Remove previous panels.
     Array.prototype.slice.call(document.querySelectorAll(".panel")).forEach(function (el) {
@@ -200,7 +215,10 @@
             span.className = "progress-endpoint";
             span.textContent = "—";
             span.style.color = panel.labelColor;
-            wrap.appendChild(span);
+            var group = document.createElement("span");
+            group.appendChild(span);
+            appendRouteCity(group, key);
+            wrap.appendChild(group);
             if (!valueEls[key]) valueEls[key] = [];
             valueEls[key].push({ el: span, def: { key: key, isText: true } });
           }
@@ -262,6 +280,7 @@
 
         fdiv.appendChild(label);
         fdiv.appendChild(value);
+        appendRouteCity(fdiv, field.key);
 
         if (field.unit) {
           var unit = document.createElement("span");
@@ -287,6 +306,13 @@
 
     if (lastPayload) update(lastPayload);
     else if (sampleMode) update(samplePayload());
+    else if (config.useManualRoute) {
+      ["route", "departureIcao", "destinationIcao"].forEach(function (key) {
+        (valueEls[key] || []).forEach(function (entry) {
+          entry.el.textContent = formatValue(rawValue({}, key), entry.def);
+        });
+      });
+    }
   }
 
   // ----- Edit mode: drag to move, corner handle to resize -----
@@ -393,6 +419,10 @@
       var dep = rawValue(payload, "departureIcao");
       var dst = rawValue(payload, "destinationIcao");
       return dep || dst ? (dep || "—") + " ➔ " + (dst || "—") : null;
+    }
+    if (config && config.useManualRoute) {
+      if (key === "departureIcao" && config.departureCode) return config.departureCode;
+      if (key === "destinationIcao" && config.destinationCode) return config.destinationCode;
     }
     var f = payload.fields && payload.fields[key];
     return f && f.value !== null && f.value !== undefined ? f.value : null;

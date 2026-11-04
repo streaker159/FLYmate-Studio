@@ -42,6 +42,13 @@ public sealed class OverlayConfig
 
     public int Height { get; set; } = 1080;
 
+    public bool UseManualRoute { get; set; }
+    public bool ShowRouteCities { get; set; }
+    public string DepartureCode { get; set; } = "";
+    public string DestinationCode { get; set; } = "";
+    public string DepartureCity { get; set; } = "";
+    public string DestinationCity { get; set; } = "";
+
     public List<PanelConfig> Panels { get; set; } = [];
 
     public static string NewId() => Guid.NewGuid().ToString("N")[..8];
@@ -52,6 +59,12 @@ public sealed class OverlayConfig
         Name = Name,
         Width = Width,
         Height = Height,
+        UseManualRoute = UseManualRoute,
+        ShowRouteCities = ShowRouteCities,
+        DepartureCode = DepartureCode,
+        DestinationCode = DestinationCode,
+        DepartureCity = DepartureCity,
+        DestinationCity = DestinationCity,
         Panels = [.. Panels.Select(p => p.Clone())],
     };
 }

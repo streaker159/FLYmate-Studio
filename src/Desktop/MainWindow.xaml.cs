@@ -99,10 +99,25 @@ public partial class MainWindow : Window
         await InitPreviewAsync();
 
         // Silent update check at startup (prompts only when an update exists).
-        VersionText.Text = BetaAccess.TryGetActivation(out var activation) && activation is not null
-            ? $"v{UpdateService.CurrentVersion}  ·  {activation.Email}"
-            : $"v{UpdateService.CurrentVersion}";
+        VersionText.Text = $"v{UpdateService.CurrentVersion}";
         _ = UpdateService.CheckAndUpdateAsync(this, interactive: false);
+    }
+
+    private void OnProfile(object sender, RoutedEventArgs e)
+    {
+        if (!BetaAccess.TryGetActivation(out var activation) || activation is null)
+        {
+            MessageBox.Show(this, "No activated account on this device.", "Profile");
+            return;
+        }
+
+        var reveal = MessageBox.Show(this,
+            "Your account email is hidden. Show it on screen?", "Profile",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (reveal == MessageBoxResult.Yes)
+        {
+            MessageBox.Show(this, activation.Email, "Profile");
+        }
     }
 
     private async void OnCheckForUpdates(object sender, RoutedEventArgs e)
@@ -572,6 +587,12 @@ public partial class MainWindow : Window
 
         _suppressUi = true;
         OverlayNameBox.Text = _selOverlay.Name;
+        UseManualRouteBox.IsChecked = _selOverlay.UseManualRoute;
+        ShowRouteCitiesBox.IsChecked = _selOverlay.ShowRouteCities;
+        DepartureCodeBox.Text = _selOverlay.DepartureCode;
+        DestinationCodeBox.Text = _selOverlay.DestinationCode;
+        DepartureCityBox.Text = _selOverlay.DepartureCity;
+        DestinationCityBox.Text = _selOverlay.DestinationCity;
         WidthBox.Text = _selOverlay.Width.ToString();
         HeightBox.Text = _selOverlay.Height.ToString();
         SyncSizePreset();
@@ -684,6 +705,18 @@ public partial class MainWindow : Window
     }
 
     // ----- Overlay settings handlers -----
+
+    private void OnRouteChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUi || _selOverlay is null) return;
+        _selOverlay.UseManualRoute = UseManualRouteBox.IsChecked == true;
+        _selOverlay.ShowRouteCities = ShowRouteCitiesBox.IsChecked == true;
+        _selOverlay.DepartureCode = DepartureCodeBox.Text.Trim();
+        _selOverlay.DestinationCode = DestinationCodeBox.Text.Trim();
+        _selOverlay.DepartureCity = DepartureCityBox.Text.Trim();
+        _selOverlay.DestinationCity = DestinationCityBox.Text.Trim();
+        ScheduleLiveApply();
+    }
 
     private void OnOverlayNameChanged(object sender, TextChangedEventArgs e)
     {
