@@ -10,10 +10,15 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
             <TextBlock Text="FLYMATE" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Accent}"/>
             <TextBlock Text=" STUDIO" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Brush.Text}"/>
+            <TextBlock x:Name="VersionText" Text="" FontSize="12" VerticalAlignment="Bottom" Margin="10,0,0,4"
+                       Foreground="{StaticResource Brush.TextMuted}"/>
             <Button x:Name="DisableViewerControlsButton" DockPanel.Dock="Right" HorizontalAlignment="Right"
                     Background="{StaticResource Brush.Bad}" Content="Disable All Viewer Controls"
                     Click="OnDisableViewerControls"
                     ToolTip="Immediately disables every viewer-triggered command. Creator controls stay active."/>
+            <Button x:Name="UpdateButton" DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="0,0,10,0"
+                    Background="{StaticResource Brush.PanelBorder}" Content="Check for updates"
+                    Click="OnCheckForUpdates"/>
         </DockPanel>
 
         <TabControl>

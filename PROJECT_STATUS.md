@@ -38,6 +38,15 @@ _Last updated: 2026-11-04_
     takeoff, touchdown) via a transition detector that never fires on missing data.
   - Soundboard works with or without the simulator (spec §10).
 
+- **Phase 6 (started) — Beta distribution (verified working):**
+  - Velopack-based installer: `scripts\build-installer.ps1` → `out\releases\FLYmateStudio-win-Setup.exe`.
+  - Self-contained win-x64 publish — testers need nothing installed (no .NET, no SDKs).
+  - Installer verified: silent install, Start Menu/Desktop shortcuts, app runs from
+    `%LOCALAPPDATA%\FLYmateStudio`.
+  - One-click updates built in (UpdateService + header button + silent startup check);
+    update feed URL pending a hosting decision (GitHub Releases recommended) — set
+    `update-source.txt` or `UpdateService.DefaultUpdateUrl`.
+
 ## In development
 
 - Phase 0 feasibility items that require the MSFS 2024 SDK (SDK not yet installed).

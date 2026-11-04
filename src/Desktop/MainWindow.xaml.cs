@@ -96,6 +96,25 @@ public partial class MainWindow : Window
 
         UpdateOverlayStatus();
         await InitPreviewAsync();
+
+        // Silent update check at startup (prompts only when an update exists).
+        VersionText.Text = $"v{UpdateService.CurrentVersion}";
+        _ = UpdateService.CheckAndUpdateAsync(this, interactive: false);
+    }
+
+    private async void OnCheckForUpdates(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        UpdateButton.Content = "Checking…";
+        try
+        {
+            var status = await UpdateService.CheckAndUpdateAsync(this, interactive: true);
+            UpdateButton.Content = string.IsNullOrEmpty(status) ? "Check for updates" : status;
+        }
+        finally
+        {
+            UpdateButton.IsEnabled = true;
+        }
     }
 
     private async Task InitPreviewAsync()
