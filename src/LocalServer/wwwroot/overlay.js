@@ -192,21 +192,54 @@
           var wrap = document.createElement("div");
           wrap.className = "progress-wrap";
 
+          var barW = panel.progressBarWidthPx || 320;
+          var barH = panel.progressBarHeightPx || 8;
+
+          function endpoint(key) {
+            var span = document.createElement("span");
+            span.className = "progress-endpoint";
+            span.textContent = "—";
+            span.style.color = panel.labelColor;
+            wrap.appendChild(span);
+            if (!valueEls[key]) valueEls[key] = [];
+            valueEls[key].push({ el: span, def: { key: key, isText: true } });
+          }
+
+          if (panel.progressShowEndpoints) endpoint("departureIcao");
+
           var track = document.createElement("div");
           track.className = "progress-track";
+          track.style.width = barW + "px";
+          track.style.height = barH + "px";
+          track.style.background = "rgba(" + hexToRgb(panel.progressTrackColor || "#8FA8CC") + ", 0.35)";
 
           var fill = document.createElement("div");
           fill.className = "progress-fill";
           fill.style.background = panel.accentColor;
           track.appendChild(fill);
 
-          var pct = document.createElement("span");
-          pct.className = "progress-pct";
-          pct.textContent = "";
-          pct.style.color = panel.textColor;
+          var plane = null;
+          if (panel.progressShowPlane) {
+            plane = document.createElement("span");
+            plane.className = "progress-plane";
+            plane.textContent = "✈";
+            plane.style.fontSize = Math.max(12, Math.round(barH * 2.4)) + "px";
+            plane.style.color = panel.textColor;
+            track.appendChild(plane);
+          }
 
           wrap.appendChild(track);
-          wrap.appendChild(pct);
+
+          if (panel.progressShowEndpoints) endpoint("destinationIcao");
+
+          var pct = null;
+          if (panel.progressShowPercent) {
+            pct = document.createElement("span");
+            pct.className = "progress-pct";
+            pct.textContent = "";
+            pct.style.color = panel.textColor;
+            wrap.appendChild(pct);
+          }
 
           fdiv.appendChild(label);
           fdiv.appendChild(wrap);
@@ -216,7 +249,8 @@
           valueEls.flightProgressPercent.push({
             el: pct,
             def: { key: "flightProgressPercent", decimals: 0 },
-            bar: fill
+            bar: fill,
+            plane: plane
           });
           return;
         }
@@ -382,10 +416,12 @@
     Object.keys(valueEls).forEach(function (key) {
       valueEls[key].forEach(function (entry) {
         var v = rawValue(payload, key);
-        entry.el.textContent = formatValue(v, entry.def);
+        if (entry.el) entry.el.textContent = formatValue(v, entry.def);
         if (entry.bar) {
-          entry.bar.style.width = (typeof v === "number" ? Math.max(0, Math.min(100, v)) : 0) + "%";
-          entry.el.textContent = typeof v === "number" ? Math.round(v) + "%" : "";
+          var pct = typeof v === "number" ? Math.max(0, Math.min(100, v)) : 0;
+          entry.bar.style.width = pct + "%";
+          if (entry.plane) entry.plane.style.left = pct + "%";
+          if (entry.el) entry.el.textContent = typeof v === "number" ? Math.round(v) + "%" : "";
         }
       });
     });

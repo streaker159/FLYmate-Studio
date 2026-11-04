@@ -636,6 +636,8 @@ public partial class MainWindow : Window
         FieldsHeader.Visibility = isImage ? Visibility.Collapsed : Visibility.Visible;
         FieldsPanel.Visibility = isImage ? Visibility.Collapsed : Visibility.Visible;
 
+        UpdateProgressSection();
+
         if (isImage)
         {
             ImageFileText.Text = _selPanel.ImageFile ?? "(no image chosen)";
@@ -1060,6 +1062,7 @@ public partial class MainWindow : Window
         AddColorRow("Background", () => _selPanel.BackgroundColor, v => _selPanel.BackgroundColor = v);
         AddColorRow("Border", () => _selPanel.BorderColor, v => _selPanel.BorderColor = v);
         AddColorRow("Accent / bar", () => _selPanel.AccentColor, v => _selPanel.AccentColor = v);
+        AddColorRow("Bar track", () => _selPanel.ProgressTrackColor, v => _selPanel.ProgressTrackColor = v);
     }
 
     private void AddColorRow(string label, Func<string> get, Action<string> set)
@@ -1209,6 +1212,79 @@ public partial class MainWindow : Window
             .Where(d => selected.Contains(d.Key))
             .Select(d => d.Key)];
 
+        UpdateProgressSection();
+        ScheduleLiveApply();
+    }
+
+    // ----- Progress bar settings -----
+
+    /// <summary>Shows the progress-bar options only when the panel includes the bar.</summary>
+    private void UpdateProgressSection()
+    {
+        if (_selPanel is null)
+        {
+            return;
+        }
+
+        bool hasBar = _selPanel.Kind == PanelKind.Fields
+            && _selPanel.Fields.Contains("flightProgressBar");
+        ProgressSection.Visibility = hasBar ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasBar)
+        {
+            return;
+        }
+
+        _suppressUi = true;
+        ProgressWidthBox.Text = _selPanel.ProgressBarWidthPx.ToString();
+        ProgressHeightSlider.Value = _selPanel.ProgressBarHeightPx;
+        ProgressHeightText.Text = $"{_selPanel.ProgressBarHeightPx} px";
+        ProgressPlaneCheck.IsChecked = _selPanel.ProgressShowPlane;
+        ProgressPercentCheck.IsChecked = _selPanel.ProgressShowPercent;
+        ProgressEndpointsCheck.IsChecked = _selPanel.ProgressShowEndpoints;
+        _suppressUi = false;
+    }
+
+    private void OnProgressWidthChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(ProgressWidthBox.Text, out int w) && w >= 40)
+        {
+            _selPanel.ProgressBarWidthPx = w;
+            ScheduleLiveApply();
+        }
+    }
+
+    private void OnProgressHeightChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ProgressHeightText is not null)
+        {
+            ProgressHeightText.Text = $"{(int)e.NewValue} px";
+        }
+
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.ProgressBarHeightPx = (int)e.NewValue;
+        ScheduleLiveApply();
+    }
+
+    private void OnProgressToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.ProgressShowPlane = ProgressPlaneCheck.IsChecked == true;
+        _selPanel.ProgressShowPercent = ProgressPercentCheck.IsChecked == true;
+        _selPanel.ProgressShowEndpoints = ProgressEndpointsCheck.IsChecked == true;
         ScheduleLiveApply();
     }
 

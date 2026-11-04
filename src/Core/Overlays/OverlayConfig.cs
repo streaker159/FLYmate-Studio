@@ -96,6 +96,26 @@ public sealed class PanelConfig
     /// <summary>Accent colour used for the progress bar fill and highlights.</summary>
     public string AccentColor { get; set; } = "#4F8DF7";
 
+    // ----- Flight progress bar options (used when the panel shows flightProgressBar) -----
+
+    /// <summary>Bar length in design pixels.</summary>
+    public int ProgressBarWidthPx { get; set; } = 320;
+
+    /// <summary>Bar thickness in design pixels.</summary>
+    public int ProgressBarHeightPx { get; set; } = 8;
+
+    /// <summary>Show the plane icon travelling along the bar.</summary>
+    public bool ProgressShowPlane { get; set; } = true;
+
+    /// <summary>Show the percentage label next to the bar.</summary>
+    public bool ProgressShowPercent { get; set; } = true;
+
+    /// <summary>Show departure/destination codes at the ends of the bar.</summary>
+    public bool ProgressShowEndpoints { get; set; }
+
+    /// <summary>Colour of the unfilled track.</summary>
+    public string ProgressTrackColor { get; set; } = "#8FA8CC";
+
     public PanelKind Kind { get; set; } = PanelKind.Fields;
 
     /// <summary>Stored media filename for image panels (served from /media/images/).</summary>
@@ -128,6 +148,12 @@ public sealed class PanelConfig
         BackgroundColor = BackgroundColor,
         BorderColor = BorderColor,
         AccentColor = AccentColor,
+        ProgressBarWidthPx = ProgressBarWidthPx,
+        ProgressBarHeightPx = ProgressBarHeightPx,
+        ProgressShowPlane = ProgressShowPlane,
+        ProgressShowPercent = ProgressShowPercent,
+        ProgressShowEndpoints = ProgressShowEndpoints,
+        ProgressTrackColor = ProgressTrackColor,
         Kind = Kind,
         ImageFile = ImageFile,
         ImageWidthPx = ImageWidthPx,

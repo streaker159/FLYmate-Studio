@@ -331,6 +331,46 @@
                                             </Grid>
                                         </StackPanel>
 
+                                        <!-- Progress bar settings (shown when the panel includes the flight progress bar) -->
+                                        <StackPanel x:Name="ProgressSection" Visibility="Collapsed" Margin="0,4,0,12">
+                                            <TextBlock Text="Progress bar" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="110"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="220"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Length" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,24,8">
+                                                    <TextBox x:Name="ProgressWidthBox" Width="64" TextChanged="OnProgressWidthChanged"/>
+                                                    <TextBlock Text="px" VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{StaticResource Brush.TextMuted}"/>
+                                                </StackPanel>
+
+                                                <TextBlock Grid.Row="0" Grid.Column="2" Text="Thickness" VerticalAlignment="Center" Margin="0,0,10,8"/>
+                                                <DockPanel Grid.Row="0" Grid.Column="3" Margin="0,0,0,8">
+                                                    <TextBlock x:Name="ProgressHeightText" DockPanel.Dock="Right" Text="8 px" Width="44"
+                                                               VerticalAlignment="Center" TextAlignment="Right" Foreground="{StaticResource Brush.TextMuted}"/>
+                                                    <Slider x:Name="ProgressHeightSlider" Minimum="4" Maximum="26" TickFrequency="1"
+                                                            IsSnapToTickEnabled="True" ValueChanged="OnProgressHeightChanged"/>
+                                                </DockPanel>
+
+                                                <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal">
+                                                    <CheckBox x:Name="ProgressPlaneCheck" Content="Plane ✈"
+                                                              Checked="OnProgressToggleChanged" Unchecked="OnProgressToggleChanged"/>
+                                                    <CheckBox x:Name="ProgressPercentCheck" Content="% label"
+                                                              Checked="OnProgressToggleChanged" Unchecked="OnProgressToggleChanged"/>
+                                                    <CheckBox x:Name="ProgressEndpointsCheck" Content="Route codes at ends"
+                                                              Checked="OnProgressToggleChanged" Unchecked="OnProgressToggleChanged"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+
                                         <TextBlock x:Name="FieldsHeader" Text="Fields to display" Style="{StaticResource MutedLabel}" Margin="0,4,0,8"/>
                                         <ItemsControl x:Name="FieldsPanel">
                                             <ItemsControl.ItemsPanel>
