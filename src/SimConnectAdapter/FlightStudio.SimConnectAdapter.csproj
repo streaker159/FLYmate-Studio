@@ -13,6 +13,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Official MSFS 2024 managed SimConnect wrapper (redistributable per SDK licence). -->
+    <Reference Include="Microsoft.FlightSimulator.SimConnect">
+      <HintPath>libs\Microsoft.FlightSimulator.SimConnect.dll</HintPath>
+    </Reference>
+    <!-- Native SimConnect client library, shipped alongside the app. -->
+    <None Include="libs\SimConnect.dll" CopyToOutputDirectory="PreserveNewest" Link="SimConnect.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="FlightStudio.Tests.Unit" />
   </ItemGroup>
 
