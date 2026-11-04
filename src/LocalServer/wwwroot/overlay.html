@@ -99,6 +99,27 @@
     border-radius: 6px;
     display: none;
   }
+
+  /* Image/logo panels */
+  .panel.image-panel { padding: 0; gap: 0; }
+  .panel.image-panel img { display: block; }
+
+  /* Edit mode (Overlay Studio live preview only) */
+  .panel.editable { cursor: move; }
+  .panel.editable:hover { outline: 1px dashed rgba(120, 170, 255, 0.7); }
+  .panel.editable.selected { outline: 2px dashed rgba(120, 170, 255, 1); }
+  .resize-handle {
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    width: 14px;
+    height: 14px;
+    background: #4f8df7;
+    border: 2px solid #ffffff;
+    border-radius: 4px;
+    cursor: nwse-resize;
+    z-index: 10;
+  }
 </style>
 </head>
 <body>

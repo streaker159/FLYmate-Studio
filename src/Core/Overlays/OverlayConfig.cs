@@ -19,6 +19,15 @@ public enum PanelOrientation
     Vertical,
 }
 
+public enum PanelKind
+{
+    /// <summary>A group of telemetry fields.</summary>
+    Fields,
+
+    /// <summary>A logo or image imported by the creator.</summary>
+    Image,
+}
+
 /// <summary>
 /// One overlay (one OBS Browser Source). A creator may have any number of
 /// overlays, each with its own URL and its own set of panels (spec §6).
@@ -87,6 +96,17 @@ public sealed class PanelConfig
     /// <summary>Accent colour used for the progress bar fill and highlights.</summary>
     public string AccentColor { get; set; } = "#4F8DF7";
 
+    public PanelKind Kind { get; set; } = PanelKind.Fields;
+
+    /// <summary>Stored media filename for image panels (served from /media/images/).</summary>
+    public string? ImageFile { get; set; }
+
+    /// <summary>Image display width in design pixels; height follows the aspect ratio.</summary>
+    public int ImageWidthPx { get; set; } = 300;
+
+    /// <summary>Image opacity 0–1.</summary>
+    public double ImageOpacity { get; set; } = 1.0;
+
     /// <summary>Telemetry field keys to display, in catalogue order.</summary>
     public List<string> Fields { get; set; } = [];
 
@@ -108,6 +128,10 @@ public sealed class PanelConfig
         BackgroundColor = BackgroundColor,
         BorderColor = BorderColor,
         AccentColor = AccentColor,
+        Kind = Kind,
+        ImageFile = ImageFile,
+        ImageWidthPx = ImageWidthPx,
+        ImageOpacity = ImageOpacity,
         Fields = [.. Fields],
     };
 }

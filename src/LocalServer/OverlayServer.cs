@@ -81,6 +81,14 @@ public sealed class OverlayServer : IAsyncDisposable
             });
         }
 
+        // Creator media (logos/images) served to overlay clients.
+        Directory.CreateDirectory(Core.AppPaths.MediaDirectory);
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new PhysicalFileProvider(Core.AppPaths.MediaDirectory),
+            RequestPath = "/media",
+        });
+
         app.MapGet("/overlay", () => Results.File(
             Path.Combine(webRoot, "overlay.html"), "text/html"));
 

@@ -38,6 +38,10 @@ public sealed record PanelClientDto(
     string BackgroundColor,
     string BorderColor,
     string AccentColor,
+    string Kind,
+    string? ImageUrl,
+    int ImageWidthPx,
+    double ImageOpacity,
     List<FieldClientDto> Fields)
 {
     public static PanelClientDto From(PanelConfig p) => new(
@@ -57,6 +61,10 @@ public sealed record PanelClientDto(
         p.BackgroundColor,
         p.BorderColor,
         p.AccentColor,
+        p.Kind.ToString(),
+        string.IsNullOrEmpty(p.ImageFile) ? null : $"/media/images/{p.ImageFile}",
+        p.ImageWidthPx,
+        p.ImageOpacity,
         [.. p.Fields
             .Select(TelemetryFieldCatalogue.Find)
             .Where(d => d is not null)

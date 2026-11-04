@@ -1,13 +1,18 @@
+using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using FlightStudio.Core;
 using FlightStudio.Core.FlightPhases;
 using FlightStudio.Core.Overlays;
 using FlightStudio.Core.Simulator;
 using FlightStudio.Core.Telemetry;
 using FlightStudio.LocalServer;
 using FlightStudio.SimConnectAdapter;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Win32;
 
 namespace FlightStudio.Desktop;
 
@@ -100,6 +105,7 @@ public partial class MainWindow : Window
             await PreviewWeb.EnsureCoreWebView2Async();
             PreviewWeb.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             PreviewWeb.CoreWebView2.Settings.IsZoomControlEnabled = false;
+            PreviewWeb.CoreWebView2.WebMessageReceived += OnPreviewMessage;
             _previewReady = true;
             UpdatePreview();
         }
@@ -116,10 +122,98 @@ public partial class MainWindow : Window
             return;
         }
 
-        var url = _overlayServer.OverlayUrl(_selOverlay.Id);
+        var url = _overlayServer.OverlayUrl(_selOverlay.Id) + "?edit=1";
         if (PreviewWeb.Source?.ToString() != url)
         {
             PreviewWeb.Source = new Uri(url);
+        }
+    }
+
+    /// <summary>
+    /// Receives drag/resize/select interactions from the live preview
+    /// (the overlay page posts messages in edit mode).
+    /// </summary>
+    private void OnPreviewMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var root = doc.RootElement;
+            var type = root.GetProperty("type").GetString();
+            var panelId = root.GetProperty("panelId").GetString();
+            var panel = _selOverlay?.Panels.FirstOrDefault(p => p.Id == panelId);
+            if (panel is null)
+            {
+                return;
+            }
+
+            switch (type)
+            {
+                case "select":
+                    SelectPanelInList(panel);
+                    break;
+
+                case "move":
+                    panel.OffsetX = root.GetProperty("offsetX").GetInt32();
+                    panel.OffsetY = root.GetProperty("offsetY").GetInt32();
+                    if (panel == _selPanel)
+                    {
+                        _suppressUi = true;
+                        OffsetXBox.Text = panel.OffsetX.ToString();
+                        OffsetYBox.Text = panel.OffsetY.ToString();
+                        _suppressUi = false;
+                    }
+
+                    ScheduleLiveApply();
+                    break;
+
+                case "resize":
+                    if (root.TryGetProperty("scale", out var scale))
+                    {
+                        panel.Scale = Math.Round(scale.GetDouble(), 2);
+                        if (panel == _selPanel)
+                        {
+                            _suppressUi = true;
+                            ScaleSlider.Value = panel.Scale;
+                            ScaleValueText.Text = $"{panel.Scale:P0}";
+                            _suppressUi = false;
+                        }
+                    }
+
+                    if (root.TryGetProperty("width", out var width))
+                    {
+                        panel.ImageWidthPx = width.GetInt32();
+                        if (panel == _selPanel)
+                        {
+                            _suppressUi = true;
+                            ImageWidthBox.Text = panel.ImageWidthPx.ToString();
+                            _suppressUi = false;
+                        }
+                    }
+
+                    ScheduleLiveApply();
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            // Malformed preview message — ignore.
+        }
+    }
+
+    private void SelectPanelInList(PanelConfig panel)
+    {
+        foreach (var obj in PanelList.Items)
+        {
+            if (obj is ListBoxItem item && ReferenceEquals(item.Tag, panel))
+            {
+                if (!ReferenceEquals(PanelList.SelectedItem, item))
+                {
+                    PanelList.SelectedItem = item;
+                }
+
+                return;
+            }
         }
     }
 
@@ -467,6 +561,20 @@ public partial class MainWindow : Window
         RadiusSlider.Value = _selPanel.CornerRadius;
         RadiusValueText.Text = $"{_selPanel.CornerRadius} px";
 
+        // Image panels show image controls; field panels show the field toggles.
+        bool isImage = _selPanel.Kind == PanelKind.Image;
+        ImageSection.Visibility = isImage ? Visibility.Visible : Visibility.Collapsed;
+        FieldsHeader.Visibility = isImage ? Visibility.Collapsed : Visibility.Visible;
+        FieldsPanel.Visibility = isImage ? Visibility.Collapsed : Visibility.Visible;
+
+        if (isImage)
+        {
+            ImageFileText.Text = _selPanel.ImageFile ?? "(no image chosen)";
+            ImageWidthBox.Text = _selPanel.ImageWidthPx.ToString();
+            ImageOpacitySlider.Value = _selPanel.ImageOpacity;
+            ImageOpacityText.Text = $"{_selPanel.ImageOpacity:P0}";
+        }
+
         BuildColorEditors();
 
         FieldsPanel.Items.Clear();
@@ -662,6 +770,120 @@ public partial class MainWindow : Window
         _selOverlay.Panels.Remove(_selPanel);
         _selPanel = null;
         LoadOverlayEditor();
+    }
+
+    private void OnAddImagePanel(object sender, RoutedEventArgs e)
+    {
+        if (_selOverlay is null)
+        {
+            return;
+        }
+
+        var file = ImportImage();
+        if (file is null)
+        {
+            return;
+        }
+
+        var panel = new PanelConfig
+        {
+            Name = System.IO.Path.GetFileNameWithoutExtension(file.DisplayName),
+            Kind = PanelKind.Image,
+            ImageFile = file.StoredName,
+            ImageWidthPx = 300,
+            Anchor = PanelAnchor.MiddleCenter,
+            OffsetX = 0,
+            OffsetY = 0,
+            BackgroundOpacity = 0,
+            ShowBorder = false,
+            ShowLabels = false,
+        };
+        _selOverlay.Panels.Add(panel);
+
+        var item = new ListBoxItem { Content = panel.Name, Tag = panel };
+        PanelList.Items.Add(item);
+        PanelList.SelectedItem = item;
+        ScheduleLiveApply();
+    }
+
+    private void OnChooseImage(object sender, RoutedEventArgs e)
+    {
+        if (_selPanel is null || _selPanel.Kind != PanelKind.Image)
+        {
+            return;
+        }
+
+        var file = ImportImage();
+        if (file is null)
+        {
+            return;
+        }
+
+        _selPanel.ImageFile = file.StoredName;
+        ImageFileText.Text = file.DisplayName;
+        ScheduleLiveApply();
+    }
+
+    private sealed record ImportedImage(string StoredName, string DisplayName);
+
+    /// <summary>Copies a creator-chosen image into the app media library.</summary>
+    private ImportedImage? ImportImage()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose a logo or image",
+            Filter = "Images (*.png;*.jpg;*.jpeg;*.webp;*.gif)|*.png;*.jpg;*.jpeg;*.webp;*.gif",
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return null;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(AppPaths.ImagesDirectory);
+            var ext = System.IO.Path.GetExtension(dialog.FileName).ToLowerInvariant();
+            var storedName = $"{OverlayConfig.NewId()}{ext}";
+            File.Copy(dialog.FileName, System.IO.Path.Combine(AppPaths.ImagesDirectory, storedName));
+            return new ImportedImage(storedName, System.IO.Path.GetFileName(dialog.FileName));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Could not import the image: {ex.Message}", "FLYmate Studio",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+    }
+
+    private void OnImageWidthChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(ImageWidthBox.Text, out int w) && w > 0)
+        {
+            _selPanel.ImageWidthPx = w;
+            ScheduleLiveApply();
+        }
+    }
+
+    private void OnImageOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ImageOpacityText is not null)
+        {
+            ImageOpacityText.Text = $"{e.NewValue:P0}";
+        }
+
+        if (_suppressUi || _selPanel is null)
+        {
+            return;
+        }
+
+        _selPanel.ImageOpacity = Math.Round(e.NewValue, 2);
+        ScheduleLiveApply();
     }
 
     // ----- Panel settings handlers -----
@@ -905,3 +1127,4 @@ public partial class MainWindow : Window
         UpdateOverlayStatus();
     }
 }
+

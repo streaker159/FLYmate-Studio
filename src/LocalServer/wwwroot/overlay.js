@@ -20,6 +20,17 @@
   var config = null;          // current overlay config
   var valueEls = {};          // field key → [value elements]
   var lastPayload = null;     // latest telemetry, reapplied after re-render
+  var currentScale = 1;       // canvas scale factor (design px → screen px)
+
+  // Edit mode: enabled inside the Overlay Studio live preview (?edit=1).
+  var editMode = new URLSearchParams(location.search).has("edit");
+  var drag = null;            // active drag/resize state
+
+  function post(msg) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(msg);
+    }
+  }
 
   function showStatus(text) {
     statusEl.textContent = text;
@@ -66,6 +77,7 @@
   function rescale() {
     if (!config) return;
     var s = Math.min(window.innerWidth / config.width, window.innerHeight / config.height);
+    currentScale = s;
     canvasEl.style.width = config.width + "px";
     canvasEl.style.height = config.height + "px";
     canvasEl.style.transform = "scale(" + s + ")";
@@ -109,7 +121,19 @@
       var pos = anchorStyles(panel);
       Object.keys(pos).forEach(function (k) { div.style[k] = pos[k]; });
 
-      panel.fields.forEach(function (field) {
+      if (panel.kind === "Image") {
+        div.classList.add("image-panel");
+        if (panel.imageUrl) {
+          var img = document.createElement("img");
+          img.src = panel.imageUrl;
+          img.style.width = (panel.imageWidthPx || 200) + "px";
+          img.style.opacity = panel.imageOpacity != null ? panel.imageOpacity : 1;
+          img.style.borderRadius = panel.cornerRadius + "px";
+          img.draggable = false;
+          div.appendChild(img);
+        }
+      } else {
+        panel.fields.forEach(function (field) {
         var fdiv = document.createElement("div");
         fdiv.className = "field";
 
@@ -173,12 +197,107 @@
         if (!valueEls[field.key]) valueEls[field.key] = [];
         valueEls[field.key].push({ el: value, def: field });
       });
+      }
+
+      if (editMode) {
+        setupEditing(div, panel);
+      }
 
       document.getElementById("canvas").appendChild(div);
     });
 
     if (lastPayload) update(lastPayload);
   }
+
+  // ----- Edit mode: drag to move, corner handle to resize -----
+
+  function setupEditing(div, panel) {
+    div.classList.add("editable");
+
+    var handle = document.createElement("div");
+    handle.className = "resize-handle";
+    div.appendChild(handle);
+
+    div.addEventListener("mousedown", function (e) {
+      if (e.target === handle) return;
+      drag = {
+        mode: "move", div: div, panel: panel,
+        startX: e.clientX, startY: e.clientY,
+        startOffX: panel.offsetX, startOffY: panel.offsetY
+      };
+      selectPanel(div, panel);
+      e.preventDefault();
+    });
+
+    handle.addEventListener("mousedown", function (e) {
+      var img = div.querySelector("img");
+      drag = {
+        mode: "resize", div: div, panel: panel,
+        startX: e.clientX, startY: e.clientY,
+        startScale: panel.scale,
+        startWidth: panel.kind === "Image" && img ? img.offsetWidth : div.offsetWidth,
+        img: img
+      };
+      selectPanel(div, panel);
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  }
+
+  function selectPanel(div, panel) {
+    Array.prototype.slice.call(document.querySelectorAll(".panel.selected")).forEach(function (p) {
+      p.classList.remove("selected");
+    });
+    div.classList.add("selected");
+    post({ type: "select", panelId: panel.id });
+  }
+
+  document.addEventListener("mousemove", function (e) {
+    if (!drag) return;
+    var dx = (e.clientX - drag.startX) / currentScale;
+    var dy = (e.clientY - drag.startY) / currentScale;
+
+    if (drag.mode === "move") {
+      // Deltas map onto offsets according to the anchor's direction.
+      var a = drag.panel.anchor;
+      var sx = a.indexOf("Right") >= 0 ? -1 : 1;
+      var sy = a.indexOf("Bottom") === 0 ? -1 : 1;
+      drag.panel.offsetX = Math.round(drag.startOffX + dx * sx);
+      drag.panel.offsetY = Math.round(drag.startOffY + dy * sy);
+      var pos = anchorStyles(drag.panel);
+      Object.keys(pos).forEach(function (k) { drag.div.style[k] = pos[k]; });
+    } else if (drag.mode === "resize") {
+      if (drag.panel.kind === "Image" && drag.img) {
+        var w = Math.max(20, Math.min(4000, Math.round(drag.startWidth + dx)));
+        drag.panel.imageWidthPx = w;
+        drag.img.style.width = w + "px";
+      } else {
+        var factor = (drag.startWidth + dx) / drag.startWidth;
+        var s = Math.max(0.3, Math.min(3, drag.startScale * factor));
+        drag.panel.scale = Math.round(s * 100) / 100;
+        drag.div.style.fontSize = (14 * drag.panel.scale) + "px";
+      }
+    }
+  });
+
+  document.addEventListener("mouseup", function () {
+    if (!drag) return;
+
+    if (drag.mode === "move") {
+      post({
+        type: "move", panelId: drag.panel.id,
+        offsetX: drag.panel.offsetX, offsetY: drag.panel.offsetY
+      });
+    } else if (drag.mode === "resize") {
+      if (drag.panel.kind === "Image") {
+        post({ type: "resize", panelId: drag.panel.id, width: drag.panel.imageWidthPx });
+      } else {
+        post({ type: "resize", panelId: drag.panel.id, scale: drag.panel.scale });
+      }
+    }
+
+    drag = null;
+  });
 
   // ----- Telemetry updates -----
 
