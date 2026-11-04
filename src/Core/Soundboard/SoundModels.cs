@@ -52,6 +52,21 @@ public sealed class SoundItem
     public double Volume { get; set; } = 1.0;
 }
 
+/// <summary>Where a pad gets its audio from: a single file or a whole folder.</summary>
+public enum SoundSourceType
+{
+    File,
+    Folder,
+}
+
+/// <summary>A file or folder reference played in place — nothing is copied or imported.</summary>
+public sealed class SoundSource
+{
+    public SoundSourceType Type { get; set; } = SoundSourceType.File;
+
+    public string Path { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// A soundboard pad: one trigger playing one or more linked sounds.
 /// Triggered by button, global hotkey (Stream Deck compatible), flight events,
@@ -63,7 +78,10 @@ public sealed class SoundPad
 
     public string Name { get; set; } = "New pad";
 
-    /// <summary>Linked library sound ids, in play order.</summary>
+    /// <summary>Files and folders this pad plays, in order. Folders expand at play time.</summary>
+    public List<SoundSource> Sources { get; set; } = [];
+
+    /// <summary>Legacy library links (pre-sources format); migrated to <see cref="Sources"/> on load.</summary>
     public List<string> SoundIds { get; set; } = [];
 
     public PlaybackMode Mode { get; set; } = PlaybackMode.Single;

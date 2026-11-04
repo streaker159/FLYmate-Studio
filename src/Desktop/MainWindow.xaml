@@ -345,28 +345,8 @@
             <!-- ============ SOUNDBOARD ============ -->
             <TabItem Header="Soundboard">
                 <Grid Margin="0,14,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="300"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
 
-                    <!-- Sound library -->
-                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,14,0">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="Sound library" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
-                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                                <Button Content="＋ Import sounds" Click="OnImportSounds" Margin="0,0,8,8" Padding="10,6"/>
-                                <Button Content="▶ Preview" Click="OnPreviewSound" Margin="0,0,8,8" Padding="10,6"
-                                        Background="{StaticResource Brush.PanelBorder}"/>
-                                <Button Content="Remove" Click="OnRemoveSound" Padding="10,6" Margin="0,0,0,8"
-                                        Background="{StaticResource Brush.Bad}"/>
-                            </WrapPanel>
-                            <ListBox x:Name="SoundList" BorderThickness="0" Background="Transparent"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
-                        </DockPanel>
-                    </Border>
-
-                    <Grid Grid.Column="1">
+                    <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -442,12 +422,16 @@
                                         </DockPanel>
                                     </Grid>
 
-                                    <TextBlock Text="Linked sounds (played according to the mode)" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
-                                    <ItemsControl x:Name="PadSoundsPanel" Margin="0,0,0,12">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                    </ItemsControl>
+                                    <TextBlock Text="Sound files &amp; folders — 1 file just plays; more than one uses the play mode" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
+                                    <ListBox x:Name="PadSourcesList" MinHeight="60" MaxHeight="150" Margin="0,0,0,8"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                                    <WrapPanel Margin="0,0,0,12">
+                                        <Button Content="＋ Add files…" Click="OnAddPadFiles" Margin="0,0,8,8" Padding="10,6"/>
+                                        <Button Content="＋ Add folder…" Click="OnAddPadFolder" Margin="0,0,8,8" Padding="10,6"
+                                                ToolTip="Plays every audio file in the folder — add files to the folder any time"/>
+                                        <Button Content="Remove selected" Click="OnRemovePadSource" Padding="10,6" Margin="0,0,0,8"
+                                                Background="{StaticResource Brush.PanelBorder}"/>
+                                    </WrapPanel>
 
                                     <TextBlock Text="Automatic flight-event triggers" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
                                     <ItemsControl x:Name="PadTriggersPanel" Margin="0,0,0,12">
@@ -457,6 +441,8 @@
                                     </ItemsControl>
 
                                     <TextBlock Text="Stream Deck / web trigger" Style="{StaticResource MutedLabel}" Margin="0,0,0,6"/>
+                                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,6"
+                                               Text="Easiest: give this pad a Hotkey above, then add a 'System → Hotkey' action on your Stream Deck with the same combo. Alternative: trigger this URL with Stream Deck Companion or a web-request plugin:"/>
                                     <DockPanel Margin="0,0,0,12">
                                         <Button DockPanel.Dock="Right" Content="Copy" Padding="10,5" Margin="10,0,0,0" Click="OnCopyPadUrl"/>
                                         <TextBox x:Name="PadUrlBox" IsReadOnly="True" Foreground="{StaticResource Brush.TextMuted}"

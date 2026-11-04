@@ -30,43 +30,71 @@ public sealed class SoundboardEngine : IDisposable
 
     public event EventHandler? PlaybackChanged;
 
+    /// <summary>Audio formats playable by the engine (folder expansion filter).</summary>
+    public static readonly string[] SupportedExtensions =
+        [".mp3", ".wav", ".aiff", ".aif", ".wma", ".m4a", ".mp4"];
+
+    /// <summary>
+    /// Expands a pad's sources into playable file paths: files as-is, folders as
+    /// every supported audio file inside (sorted by name). Evaluated at play time,
+    /// so files added to a folder later are picked up automatically.
+    /// </summary>
+    internal static List<string> ExpandSources(SoundPad pad)
+    {
+        var files = new List<string>();
+
+        foreach (var source in pad.Sources)
+        {
+            if (source.Type == SoundSourceType.File)
+            {
+                if (File.Exists(source.Path))
+                {
+                    files.Add(source.Path);
+                }
+            }
+            else if (Directory.Exists(source.Path))
+            {
+                files.AddRange(Directory.EnumerateFiles(source.Path)
+                    .Where(f => SupportedExtensions.Contains(
+                        Path.GetExtension(f).ToLowerInvariant()))
+                    .OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+            }
+        }
+
+        return files;
+    }
+
     /// <summary>Plays a pad by id. Returns false when the pad or its files are missing.</summary>
     public bool PlayPad(string padId)
     {
         var pad = _store.FindPad(padId);
-        if (pad is null || pad.SoundIds.Count == 0)
+        if (pad is null)
         {
             return false;
         }
 
-        var sounds = pad.SoundIds
-            .Select(_store.FindSound)
-            .Where(s => s is not null && File.Exists(s.FilePath))
-            .Cast<SoundItem>()
-            .ToList();
-
-        if (sounds.Count == 0)
+        var files = ExpandSources(pad);
+        if (files.Count == 0)
         {
             Log.Warn("Soundboard", $"Pad '{pad.Name}' has no playable files.");
             return false;
         }
 
-        var indices = _sequencer.Next(pad.Id, pad.Mode, sounds.Count);
-        var queue = new Queue<SoundItem>(indices.Select(i => sounds[i]));
+        var indices = _sequencer.Next(pad.Id, pad.Mode, files.Count);
+        var queue = new Queue<string>(indices.Select(i => files[i]));
         PlayNextInQueue(queue, pad);
         return true;
     }
 
-    /// <summary>Preview a single library sound.</summary>
-    public bool PlaySound(string soundId)
+    /// <summary>Preview a single file in place.</summary>
+    public bool PlayFile(string filePath)
     {
-        var sound = _store.FindSound(soundId);
-        if (sound is null || !File.Exists(sound.FilePath))
+        if (!File.Exists(filePath))
         {
             return false;
         }
 
-        StartPlayback(sound, padVolume: 1.0, onFinished: null);
+        StartPlayback(filePath, padVolume: 1.0, onFinished: null);
         return true;
     }
 
@@ -87,25 +115,25 @@ public sealed class SoundboardEngine : IDisposable
 
     public void Dispose() => StopAll();
 
-    private void PlayNextInQueue(Queue<SoundItem> queue, SoundPad pad)
+    private void PlayNextInQueue(Queue<string> queue, SoundPad pad)
     {
         if (queue.Count == 0)
         {
             return;
         }
 
-        var sound = queue.Dequeue();
-        StartPlayback(sound, pad.Volume,
+        var file = queue.Dequeue();
+        StartPlayback(file, pad.Volume,
             onFinished: queue.Count > 0 ? () => PlayNextInQueue(queue, pad) : null);
     }
 
-    private void StartPlayback(SoundItem sound, double padVolume, Action? onFinished)
+    private void StartPlayback(string filePath, double padVolume, Action? onFinished)
     {
         try
         {
-            var reader = new AudioFileReader(sound.FilePath)
+            var reader = new AudioFileReader(filePath)
             {
-                Volume = (float)Math.Clamp(_store.MasterVolume * padVolume * sound.Volume, 0, 1),
+                Volume = (float)Math.Clamp(_store.MasterVolume * padVolume, 0, 1),
             };
             var output = new WaveOutEvent();
             var playback = new ActivePlayback(output, reader, OnStopped);
@@ -133,7 +161,7 @@ public sealed class SoundboardEngine : IDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Soundboard", $"Failed to play '{sound.Name}': {ex.Message}");
+            Log.Error("Soundboard", $"Failed to play '{Path.GetFileName(filePath)}': {ex.Message}");
         }
     }
 

@@ -141,12 +141,14 @@ public class SoundboardStoreTests : IDisposable
     public void RoundTripsSoundsAndPads()
     {
         var store = new SoundboardStore(_path);
-        var sound = new SoundItem { Name = "Crash", FilePath = @"C:\x\crash.mp3", DurationSeconds = 2.5 };
-        store.AddSound(sound);
         store.AddPad(new SoundPad
         {
             Name = "Crash!",
-            SoundIds = [sound.Id],
+            Sources =
+            [
+                new SoundSource { Type = SoundSourceType.File, Path = @"C:\x\crash.mp3" },
+                new SoundSource { Type = SoundSourceType.Folder, Path = @"C:\x\music" },
+            ],
             Mode = PlaybackMode.Random,
             Hotkey = "Ctrl+Alt+F5",
             Triggers = [FlightEventType.Touchdown],
@@ -161,7 +163,29 @@ public class SoundboardStoreTests : IDisposable
         Assert.Equal(PlaybackMode.Random, pad.Mode);
         Assert.Equal("Ctrl+Alt+F5", pad.Hotkey);
         Assert.Equal([FlightEventType.Touchdown], pad.Triggers);
-        Assert.Equal([sound.Id], pad.SoundIds);
+        Assert.Equal(2, pad.Sources.Count);
+        Assert.Equal(SoundSourceType.Folder, pad.Sources[1].Type);
+        Assert.Equal(@"C:\x\music", pad.Sources[1].Path);
+    }
+
+    [Fact]
+    public void MigratesLegacyLibraryLinkedPadsToFileSources()
+    {
+        // Old-format config: pad references a library sound by id.
+        File.WriteAllText(_path, """
+            {
+              "sounds": [ { "id": "s1", "name": "Horn", "filePath": "C:\\x\\horn.mp3", "durationSeconds": 1.0, "category": "", "volume": 1.0 } ],
+              "pads": [ { "id": "p1", "name": "Horn pad", "soundIds": ["s1"], "mode": "single", "volume": 1.0, "triggers": [] } ],
+              "masterVolume": 1.0
+            }
+            """);
+
+        var store = new SoundboardStore(_path);
+        var pad = Assert.Single(store.Pads);
+        var source = Assert.Single(pad.Sources);
+        Assert.Equal(SoundSourceType.File, source.Type);
+        Assert.Equal(@"C:\x\horn.mp3", source.Path);
+        Assert.Empty(pad.SoundIds);
     }
 
     [Fact]
@@ -177,5 +201,76 @@ public class SoundboardStoreTests : IDisposable
 
         Assert.Empty(store.FindPad(pad.Id)!.SoundIds);
         Assert.Null(store.FindSound(sound.Id));
+    }
+}
+
+public class SoundSourceExpansionTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), $"flystudio-exp-{Guid.NewGuid():N}");
+
+    public SoundSourceExpansionTests()
+    {
+        Directory.CreateDirectory(_dir);
+    }
+
+    public void Dispose()
+    {
+        Directory.Delete(_dir, recursive: true);
+    }
+
+    private string Touch(string name)
+    {
+        var path = Path.Combine(_dir, name);
+        File.WriteAllBytes(path, [0]);
+        return path;
+    }
+
+    [Fact]
+    public void ExpandsFolderToSupportedAudioFilesSorted()
+    {
+        Touch("b.mp3");
+        Touch("a.wav");
+        Touch("notes.txt");    // unsupported — ignored
+        Touch("c.m4a");
+
+        var pad = new SoundPad
+        {
+            Sources = [new SoundSource { Type = SoundSourceType.Folder, Path = _dir }],
+        };
+
+        var files = SoundboardEngine.ExpandSources(pad);
+        Assert.Equal(3, files.Count);
+        Assert.EndsWith("a.wav", files[0]);
+        Assert.EndsWith("b.mp3", files[1]);
+        Assert.EndsWith("c.m4a", files[2]);
+    }
+
+    [Fact]
+    public void MixesFilesAndFoldersInOrderAndSkipsMissing()
+    {
+        var file = Touch("single.mp3");
+        Touch("folder1.mp3");
+
+        var pad = new SoundPad
+        {
+            Sources =
+            [
+                new SoundSource { Type = SoundSourceType.File, Path = file },
+                new SoundSource { Type = SoundSourceType.File, Path = Path.Combine(_dir, "missing.mp3") },
+                new SoundSource { Type = SoundSourceType.Folder, Path = _dir },
+            ],
+        };
+
+        var files = SoundboardEngine.ExpandSources(pad);
+
+        // single.mp3 (direct), then folder contents (folder1.mp3 + single.mp3).
+        Assert.Equal(3, files.Count);
+        Assert.EndsWith("single.mp3", files[0]);
+    }
+
+    [Fact]
+    public void EmptySourcesExpandToNothing()
+    {
+        Assert.Empty(SoundboardEngine.ExpandSources(new SoundPad()));
     }
 }

@@ -121,6 +121,21 @@ public sealed class SoundboardStore
                     _config = new SoundboardConfig();
                 }
             }
+
+            // Migrate legacy library-linked pads to in-place file sources.
+            foreach (var pad in _config.Pads.Where(p => p.Sources.Count == 0 && p.SoundIds.Count > 0))
+            {
+                foreach (var soundId in pad.SoundIds)
+                {
+                    var sound = _config.Sounds.FirstOrDefault(s => s.Id == soundId);
+                    if (sound is not null && !string.IsNullOrEmpty(sound.FilePath))
+                    {
+                        pad.Sources.Add(new SoundSource { Type = SoundSourceType.File, Path = sound.FilePath });
+                    }
+                }
+
+                pad.SoundIds.Clear();
+            }
         }
     }
 }

@@ -4,14 +4,16 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using FlightStudio.Audio;
-using FlightStudio.Core;
 using FlightStudio.Core.Soundboard;
 using FlightStudio.Core.Telemetry;
 using Microsoft.Win32;
 
 namespace FlightStudio.Desktop;
 
-/// <summary>Soundboard Studio: media library, pads, hotkeys and flight-event triggers.</summary>
+/// <summary>
+/// Soundboard Studio: pads play local files/folders in place (no importing),
+/// triggered by click, global hotkey (Stream Deck), HTTP API or flight events.
+/// </summary>
 public partial class MainWindow
 {
     private SoundboardStore _soundStore = null!;
@@ -56,7 +58,6 @@ public partial class MainWindow
         MasterVolumeText.Text = $"{_soundStore.MasterVolume:P0}";
         _suppressUi = false;
 
-        RefreshSoundLibrary();
         RefreshPadButtons();
 
         Loaded += (_, _) => RefreshHotkeys();
@@ -92,98 +93,6 @@ public partial class MainWindow
             .Select(p => (p.Id, p.Hotkey!)));
     }
 
-    // ----- Library -----
-
-    private void RefreshSoundLibrary()
-    {
-        SoundList.Items.Clear();
-        foreach (var sound in _soundStore.Sounds)
-        {
-            SoundList.Items.Add(new ListBoxItem
-            {
-                Content = $"{sound.Name}  ({sound.DurationSeconds:0.0}s)"
-                    + (File.Exists(sound.FilePath) ? string.Empty : "  ⚠ missing"),
-                Tag = sound,
-            });
-        }
-    }
-
-    private void OnImportSounds(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Import sounds",
-            Filter = "Audio files (*.mp3;*.wav;*.aiff;*.wma)|*.mp3;*.wav;*.aiff;*.wma",
-            Multiselect = true,
-        };
-
-        if (dialog.ShowDialog(this) != true)
-        {
-            return;
-        }
-
-        var soundsDir = System.IO.Path.Combine(AppPaths.MediaDirectory, "sounds");
-        Directory.CreateDirectory(soundsDir);
-
-        foreach (var sourcePath in dialog.FileNames)
-        {
-            try
-            {
-                var ext = System.IO.Path.GetExtension(sourcePath).ToLowerInvariant();
-                var stored = System.IO.Path.Combine(soundsDir, $"{Guid.NewGuid():N}"[..12] + ext);
-                File.Copy(sourcePath, stored);
-
-                _soundStore.AddSound(new SoundItem
-                {
-                    Name = System.IO.Path.GetFileNameWithoutExtension(sourcePath),
-                    FilePath = stored,
-                    DurationSeconds = Math.Round(SoundboardEngine.GetDurationSeconds(stored), 1),
-                });
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"Could not import {System.IO.Path.GetFileName(sourcePath)}: {ex.Message}",
-                    "FLYmate Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
-
-        RefreshSoundLibrary();
-        if (_selPad is not null)
-        {
-            LoadPadEditor();
-        }
-    }
-
-    private void OnPreviewSound(object sender, RoutedEventArgs e)
-    {
-        if (SoundList.SelectedItem is ListBoxItem { Tag: SoundItem sound })
-        {
-            _soundEngine.PlaySound(sound.Id);
-        }
-    }
-
-    private void OnRemoveSound(object sender, RoutedEventArgs e)
-    {
-        if (SoundList.SelectedItem is not ListBoxItem { Tag: SoundItem sound })
-        {
-            return;
-        }
-
-        var result = MessageBox.Show(this, $"Remove \"{sound.Name}\" from the library?",
-            "FLYmate Studio", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (result != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        _soundStore.RemoveSound(sound.Id);
-        RefreshSoundLibrary();
-        if (_selPad is not null)
-        {
-            LoadPadEditor();
-        }
-    }
-
     // ----- Pads -----
 
     private void RefreshPadButtons()
@@ -192,11 +101,20 @@ public partial class MainWindow
 
         foreach (var pad in _soundStore.Pads)
         {
-            bool selected = ReferenceEquals(pad, _selPad) || pad.Id == _selPad?.Id;
+            bool selected = pad.Id == _selPad?.Id;
+            int fileCount = pad.Sources.Count(s => s.Type == SoundSourceType.File);
+            int folderCount = pad.Sources.Count(s => s.Type == SoundSourceType.Folder);
+            string subtitle = !string.IsNullOrWhiteSpace(pad.Hotkey)
+                ? pad.Hotkey!
+                : folderCount > 0
+                    ? $"{folderCount} folder(s)" + (fileCount > 0 ? $" + {fileCount} file(s)" : string.Empty)
+                    : $"{fileCount} file(s)";
+
             var button = new Button
             {
                 Margin = new Thickness(0, 0, 10, 10),
                 Padding = new Thickness(18, 12, 18, 12),
+                MinWidth = 120,
                 Background = selected
                     ? (Brush)FindResource("Brush.Accent")
                     : (Brush)FindResource("Brush.PanelBorder"),
@@ -205,10 +123,17 @@ public partial class MainWindow
                 {
                     Children =
                     {
-                        new TextBlock { Text = $"🔊 {pad.Name}", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
                         new TextBlock
                         {
-                            Text = string.IsNullOrWhiteSpace(pad.Hotkey) ? $"{pad.SoundIds.Count} sound(s)" : pad.Hotkey,
+                            Text = $"▶  {pad.Name}",
+                            FontSize = 14,
+                            FontWeight = FontWeights.SemiBold,
+                            Foreground = Brushes.White,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                        },
+                        new TextBlock
+                        {
+                            Text = subtitle,
                             FontSize = 11,
                             Foreground = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)),
                             HorizontalAlignment = HorizontalAlignment.Center,
@@ -280,19 +205,7 @@ public partial class MainWindow
         PadVolumeText.Text = $"{pad.Volume:P0}";
         PadUrlBox.Text = $"http://127.0.0.1:{_overlayServer.Port}/api/soundboard/play/{pad.Id}";
 
-        PadSoundsPanel.Items.Clear();
-        foreach (var sound in _soundStore.Sounds)
-        {
-            var check = new CheckBox
-            {
-                Content = sound.Name,
-                Tag = sound.Id,
-                IsChecked = pad.SoundIds.Contains(sound.Id),
-            };
-            check.Checked += OnPadSoundToggled;
-            check.Unchecked += OnPadSoundToggled;
-            PadSoundsPanel.Items.Add(check);
-        }
+        RefreshPadSources();
 
         PadTriggersPanel.Items.Clear();
         foreach (var (type, label) in TriggerOptions)
@@ -309,6 +222,109 @@ public partial class MainWindow
         }
 
         _suppressUi = false;
+    }
+
+    private void RefreshPadSources()
+    {
+        PadSourcesList.Items.Clear();
+        if (_selPad is null)
+        {
+            return;
+        }
+
+        foreach (var source in _selPad.Sources)
+        {
+            bool exists = source.Type == SoundSourceType.File
+                ? File.Exists(source.Path)
+                : Directory.Exists(source.Path);
+
+            string label = source.Type == SoundSourceType.Folder
+                ? $"📁  {source.Path}"
+                : $"🎵  {System.IO.Path.GetFileName(source.Path)}";
+
+            PadSourcesList.Items.Add(new ListBoxItem
+            {
+                Content = label + (exists ? string.Empty : "   ⚠ missing"),
+                Tag = source,
+                ToolTip = source.Path,
+            });
+        }
+    }
+
+    // ----- Source handlers -----
+
+    private void OnAddPadFiles(object sender, RoutedEventArgs e)
+    {
+        if (_selPad is null)
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose sound files (played from their current location)",
+            Filter = "Audio files (*.mp3;*.wav;*.aiff;*.wma;*.m4a)|*.mp3;*.wav;*.aiff;*.aif;*.wma;*.m4a",
+            Multiselect = true,
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        foreach (var path in dialog.FileNames)
+        {
+            if (!_selPad.Sources.Any(s => s.Type == SoundSourceType.File
+                && string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase)))
+            {
+                _selPad.Sources.Add(new SoundSource { Type = SoundSourceType.File, Path = path });
+            }
+        }
+
+        _soundStore.Save();
+        RefreshPadSources();
+        RefreshPadButtons();
+    }
+
+    private void OnAddPadFolder(object sender, RoutedEventArgs e)
+    {
+        if (_selPad is null)
+        {
+            return;
+        }
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Choose a folder — every audio file inside will be played",
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        if (!_selPad.Sources.Any(s => s.Type == SoundSourceType.Folder
+            && string.Equals(s.Path, dialog.FolderName, StringComparison.OrdinalIgnoreCase)))
+        {
+            _selPad.Sources.Add(new SoundSource { Type = SoundSourceType.Folder, Path = dialog.FolderName });
+        }
+
+        _soundStore.Save();
+        RefreshPadSources();
+        RefreshPadButtons();
+    }
+
+    private void OnRemovePadSource(object sender, RoutedEventArgs e)
+    {
+        if (_selPad is null || PadSourcesList.SelectedItem is not ListBoxItem { Tag: SoundSource source })
+        {
+            return;
+        }
+
+        _selPad.Sources.Remove(source);
+        _soundStore.Save();
+        RefreshPadSources();
+        RefreshPadButtons();
     }
 
     // ----- Pad editor handlers -----
@@ -391,25 +407,6 @@ public partial class MainWindow
         PadHotkeyBox.Text = "click, then press keys…";
         _soundStore.Save();
         RefreshHotkeys();
-        RefreshPadButtons();
-    }
-
-    private void OnPadSoundToggled(object sender, RoutedEventArgs e)
-    {
-        if (_suppressUi || _selPad is null)
-        {
-            return;
-        }
-
-        var selected = PadSoundsPanel.Items
-            .OfType<CheckBox>()
-            .Where(c => c.IsChecked == true)
-            .Select(c => (string)c.Tag)
-            .ToHashSet();
-
-        // Keep library order.
-        _selPad.SoundIds = [.. _soundStore.Sounds.Where(s => selected.Contains(s.Id)).Select(s => s.Id)];
-        _soundStore.Save();
         RefreshPadButtons();
     }
 
