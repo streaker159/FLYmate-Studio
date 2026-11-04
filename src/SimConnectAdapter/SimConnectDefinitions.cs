@@ -48,9 +48,11 @@ internal struct SimTelemetryStruct
 
 internal static class SimConnectDefinitions
 {
-    public enum Definitions { Telemetry = 1 }
+    public enum Definitions { Telemetry = 1, AirportFacility = 2 }
 
-    public enum Requests { Telemetry = 1 }
+    public enum Requests { Telemetry = 1, FlightPlanState = 2, DepartureAirport = 3, DestinationAirport = 4 }
+
+    public enum SystemEvents { FlightPlanActivated = 100, FlightPlanDeactivated = 101, FlightLoaded = 102 }
 
     /// <summary>
     /// Registers every sim variable in the exact order of <see cref="SimTelemetryStruct"/>.
@@ -91,4 +93,22 @@ internal static class SimConnectDefinitions
 
         sim.RegisterDataDefineStruct<SimTelemetryStruct>(def);
     }
+
+    /// <summary>Facility definition used to resolve airport coordinates by ICAO.</summary>
+    public static void RegisterAirportFacilityDefinition(SimConnect sim)
+    {
+        var def = Definitions.AirportFacility;
+        sim.AddToFacilityDefinition(def, "OPEN AIRPORT");
+        sim.AddToFacilityDefinition(def, "LATITUDE");
+        sim.AddToFacilityDefinition(def, "LONGITUDE");
+        sim.AddToFacilityDefinition(def, "CLOSE AIRPORT");
+        sim.RegisterFacilityDataDefineStruct<AirportFacilityStruct>(SIMCONNECT_FACILITY_DATA_TYPE.AIRPORT);
+    }
+}
+
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+internal struct AirportFacilityStruct
+{
+    public double Latitude;
+    public double Longitude;
 }

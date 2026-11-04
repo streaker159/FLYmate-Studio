@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using FlightStudio.Core.Diagnostics;
 using FlightStudio.Core.Simulator;
 using FlightStudio.Core.Telemetry;
 using Microsoft.FlightSimulator.SimConnect;
@@ -36,6 +37,25 @@ public sealed class SimConnectClient : ISimulatorClient
     private Thread? _thread;
     private CancellationTokenSource? _cts;
     private EventWaitHandle? _simEvent;
+
+    // Active flight plan (departure/destination) read from the simulator.
+    private volatile ActiveFlightPlan? _plan;
+    private DateTimeOffset? _liftoffUtc;
+    private bool _wasOnGround = true;
+    private string? _planFilePath;
+    private DateTime _planFileTime;
+
+    // MSFS 2024 writes the World Map flight plan here even when SimConnect does not
+    // announce it (verified on the Microsoft Store edition, 2026-11-04).
+    private static readonly string[] FallbackPlanPaths =
+    [
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            @"Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalState\MISSIONS\Custom\CustomFlight\CUSTOMFLIGHT.PLN"),
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft Flight Simulator 2024\MISSIONS\Custom\CustomFlight\CUSTOMFLIGHT.PLN"),
+    ];
 
     /// <summary>True when the native SimConnect library is present next to the app.</summary>
     public static bool IsSimConnectAvailable() =>
@@ -132,14 +152,20 @@ public sealed class SimConnectClient : ISimulatorClient
                 sim.OnRecvOpen += (_, data) =>
                 {
                     LastError = null;
+                    Log.Info("SimConnect", "Connected to MSFS.");
                     SetState(SimulatorConnectionState.Connected);
                 };
 
-                sim.OnRecvQuit += (_, _) => quit = true;
+                sim.OnRecvQuit += (_, _) =>
+                {
+                    Log.Info("SimConnect", "Simulator quit event received.");
+                    quit = true;
+                };
 
                 sim.OnRecvException += (_, data) =>
                 {
                     LastError = $"SimConnect exception: {(SIMCONNECT_EXCEPTION)data.dwException}";
+                    Log.Warn("SimConnect", LastError);
                 };
 
                 sim.OnRecvSimobjectData += (_, data) =>
@@ -153,7 +179,78 @@ public sealed class SimConnectClient : ISimulatorClient
                     }
                 };
 
+                // Flight plan: ask for the active plan now, and follow activation changes.
+                sim.OnRecvSystemState += (s, data) =>
+                {
+                    if (data.dwRequestID == (uint)SimConnectDefinitions.Requests.FlightPlanState)
+                    {
+                        Log.Info("SimConnect", $"System state FlightPlan = \"{data.szString}\"");
+                        if (!string.IsNullOrWhiteSpace(data.szString))
+                        {
+                            ApplyPlan(FlightPlanParser.ParseFile(data.szString), s, "system state");
+                        }
+                    }
+                };
+
+                sim.OnRecvEventFilename += (s, data) =>
+                {
+                    if (data.uEventID == (uint)SimConnectDefinitions.SystemEvents.FlightPlanActivated
+                        && !string.IsNullOrWhiteSpace(data.szFileName))
+                    {
+                        Log.Info("SimConnect", $"FlightPlanActivated: \"{data.szFileName}\"");
+                        ApplyPlan(FlightPlanParser.ParseFile(data.szFileName), s, "activation event");
+                    }
+                    else if (data.uEventID == (uint)SimConnectDefinitions.SystemEvents.FlightLoaded)
+                    {
+                        Log.Info("SimConnect", "FlightLoaded: resetting flight tracking.");
+                        _liftoffUtc = null;
+                        _wasOnGround = true;
+                        _planFilePath = null;
+                        s.RequestSystemState(SimConnectDefinitions.Requests.FlightPlanState, "FlightPlan");
+                    }
+                };
+
+                sim.OnRecvEvent += (_, data) =>
+                {
+                    if (data.uEventID == (uint)SimConnectDefinitions.SystemEvents.FlightPlanDeactivated)
+                    {
+                        Log.Info("SimConnect", "Flight plan deactivated.");
+                        _plan = null;
+                        _planFilePath = null;
+                    }
+                };
+
+                // Airport coordinates resolved by ICAO for distance/ETE/progress.
+                sim.OnRecvFacilityData += (_, data) =>
+                {
+                    if (data.Data is { Length: > 0 } && data.Data[0] is AirportFacilityStruct apt)
+                    {
+                        var plan = _plan;
+                        if (plan is null)
+                        {
+                            return;
+                        }
+
+                        if (data.UserRequestId == (uint)SimConnectDefinitions.Requests.DepartureAirport)
+                        {
+                            _plan = plan with { DepartureLat = apt.Latitude, DepartureLon = apt.Longitude };
+                            Log.Info("SimConnect", $"Departure {plan.DepartureIcao} at {apt.Latitude:F3}, {apt.Longitude:F3}");
+                        }
+                        else if (data.UserRequestId == (uint)SimConnectDefinitions.Requests.DestinationAirport)
+                        {
+                            _plan = plan with { DestinationLat = apt.Latitude, DestinationLon = apt.Longitude };
+                            Log.Info("SimConnect", $"Destination {plan.DestinationIcao} at {apt.Latitude:F3}, {apt.Longitude:F3}");
+                        }
+                    }
+                };
+
                 SimConnectDefinitions.RegisterTelemetryDefinition(sim);
+                SimConnectDefinitions.RegisterAirportFacilityDefinition(sim);
+
+                sim.SubscribeToSystemEvent(SimConnectDefinitions.SystemEvents.FlightPlanActivated, "FlightPlanActivated");
+                sim.SubscribeToSystemEvent(SimConnectDefinitions.SystemEvents.FlightPlanDeactivated, "FlightPlanDeactivated");
+                sim.SubscribeToSystemEvent(SimConnectDefinitions.SystemEvents.FlightLoaded, "FlightLoaded");
+                sim.RequestSystemState(SimConnectDefinitions.Requests.FlightPlanState, "FlightPlan");
 
                 // ~4 updates per second (every 15 sim frames at 60 fps).
                 sim.RequestDataOnSimObject(
@@ -165,11 +262,20 @@ public sealed class SimConnectClient : ISimulatorClient
                     0, 15, 0);
 
                 // Pump messages until cancelled or the simulator quits.
+                var lastPlanProbe = DateTime.MinValue;
                 while (!token.IsCancellationRequested && !quit)
                 {
                     if (simEvent.WaitOne(1000))
                     {
                         sim.ReceiveMessage();
+                    }
+
+                    // The sim does not always announce World Map plans over SimConnect
+                    // (verified MSFS 2024): fall back to its own plan file on disk.
+                    if (DateTime.UtcNow - lastPlanProbe > TimeSpan.FromSeconds(10))
+                    {
+                        lastPlanProbe = DateTime.UtcNow;
+                        CheckFallbackPlan(sim);
                     }
                 }
 
@@ -217,10 +323,113 @@ public sealed class SimConnectClient : ISimulatorClient
         ConnectionStateChanged?.Invoke(this, state);
     }
 
-    internal static TelemetrySnapshot MapSnapshot(SimTelemetryStruct t, DateTimeOffset now) => new()
+    /// <summary>Adopts a parsed plan and asks the sim for missing airport coordinates.</summary>
+    private void ApplyPlan(ActiveFlightPlan? plan, SimConnect sim, string source)
     {
-        Timestamp = now,
-        AircraftTitle = TelemetryValue<string>.Live(t.Title ?? string.Empty, now),
+        if (plan is null)
+        {
+            return;
+        }
+
+        _plan = plan;
+        Log.Info("SimConnect", $"Flight plan from {source}: {plan.DepartureIcao} -> {plan.DestinationIcao}");
+
+        try
+        {
+            if (plan.DepartureLat is null && plan.DepartureIcao.Length > 0)
+            {
+                sim.RequestFacilityData(
+                    SimConnectDefinitions.Definitions.AirportFacility,
+                    SimConnectDefinitions.Requests.DepartureAirport,
+                    plan.DepartureIcao, string.Empty);
+            }
+
+            if (plan.DestinationLat is null && plan.DestinationIcao.Length > 0)
+            {
+                sim.RequestFacilityData(
+                    SimConnectDefinitions.Definitions.AirportFacility,
+                    SimConnectDefinitions.Requests.DestinationAirport,
+                    plan.DestinationIcao, string.Empty);
+            }
+        }
+        catch (COMException ex)
+        {
+            Log.Warn("SimConnect", $"Facility request failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>Reads the sim's own CUSTOMFLIGHT.PLN when no plan was announced, and reloads on change.</summary>
+    private void CheckFallbackPlan(SimConnect sim)
+    {
+        foreach (var path in FallbackPlanPaths)
+        {
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            var mtime = File.GetLastWriteTimeUtc(path);
+
+            if (path == _planFilePath && mtime == _planFileTime)
+            {
+                return; // unchanged, already loaded
+            }
+
+            // Ignore plans from old sessions when we already have fresher data.
+            if (_plan is not null && mtime < DateTime.UtcNow.AddHours(-12))
+            {
+                return;
+            }
+
+            var plan = FlightPlanParser.ParseFile(path);
+            if (plan is not null)
+            {
+                _planFilePath = path;
+                _planFileTime = mtime;
+                ApplyPlan(plan, sim, $"plan file ({Path.GetFileName(path)})");
+            }
+
+            return;
+        }
+    }
+
+    internal TelemetrySnapshot MapSnapshot(SimTelemetryStruct t, DateTimeOffset now)
+    {
+        bool onGround = t.SimOnGround != 0;
+
+        // Track liftoff for elapsed flight time.
+        if (_wasOnGround && !onGround)
+        {
+            _liftoffUtc = now;
+        }
+
+        _wasOnGround = onGround;
+
+        // Route-derived values (Calculated, only when the sim provided a plan).
+        var plan = _plan;
+        double? distRemaining = null;
+        double? progress = null;
+        double? eteMinutes = null;
+
+        if (plan?.DestinationLat is { } dstLat && plan.DestinationLon is { } dstLon)
+        {
+            distRemaining = Core.Geo.GeoMath.DistanceNm(t.LatitudeDegrees, t.LongitudeDegrees, dstLat, dstLon);
+
+            if (plan.DirectDistanceNm is { } total && total > 5)
+            {
+                progress = Math.Clamp((1 - distRemaining.Value / total) * 100, 0, 100);
+            }
+
+            if (t.GroundSpeedKnots > 40)
+            {
+                eteMinutes = distRemaining.Value / t.GroundSpeedKnots * 60;
+            }
+        }
+
+        return new TelemetrySnapshot
+        {
+            Timestamp = now,
+            AircraftTitle = TelemetryValue<string>.Live(t.Title ?? string.Empty, now),
         AtcModel = TelemetryValue<string>.Live(t.AtcModel ?? string.Empty, now),
         TailNumber = TelemetryValue<string>.Live(t.AtcId ?? string.Empty, now),
         EngineCount = TelemetryValue<int>.Live((int)t.NumberOfEngines, now),
@@ -250,12 +459,29 @@ public sealed class SimConnectClient : ISimulatorClient
         WindDirectionDegrees = TelemetryValue<double>.Live(t.AmbientWindDirectionDegrees, now),
         WindSpeedKnots = TelemetryValue<double>.Live(t.AmbientWindVelocityKnots, now),
         OutsideAirTempCelsius = TelemetryValue<double>.Live(Math.Round(t.AmbientTemperatureCelsius, 1), now),
-        // Route/progress data (ETE, ETA, distance) requires a flight plan source —
-        // arrives with flight-plan integration; honestly reported as Unsupported for now.
-        DistanceRemainingNm = TelemetryValue<double>.Unsupported(),
-        EteMinutes = TelemetryValue<double>.Unsupported(),
-        EtaUtc = TelemetryValue<DateTimeOffset>.Unsupported(),
-        ElapsedMinutes = TelemetryValue<double>.Unsupported(),
-        FlightProgressPercent = TelemetryValue<double>.Unsupported(),
+        // Route data from the simulator's active flight plan (Live) and values
+        // Flight Studio derives from it (Calculated). Honest Unsupported otherwise.
+        DepartureIcao = !string.IsNullOrEmpty(plan?.DepartureIcao)
+            ? TelemetryValue<string>.Live(plan.DepartureIcao, now)
+            : TelemetryValue<string>.Unsupported(),
+        DestinationIcao = !string.IsNullOrEmpty(plan?.DestinationIcao)
+            ? TelemetryValue<string>.Live(plan.DestinationIcao, now)
+            : TelemetryValue<string>.Unsupported(),
+        DistanceRemainingNm = distRemaining is { } rem
+            ? TelemetryValue<double>.Calculated(Math.Round(rem, 1), now)
+            : TelemetryValue<double>.Unsupported(),
+        FlightProgressPercent = progress is { } prog
+            ? TelemetryValue<double>.Calculated(Math.Round(prog, 1), now)
+            : TelemetryValue<double>.Unsupported(),
+        EteMinutes = eteMinutes is { } ete
+            ? TelemetryValue<double>.Calculated(Math.Round(ete, 1), now)
+            : TelemetryValue<double>.Unsupported(),
+        EtaUtc = eteMinutes is { } ete2
+            ? TelemetryValue<DateTimeOffset>.Calculated(now.AddMinutes(ete2), now)
+            : TelemetryValue<DateTimeOffset>.Unsupported(),
+        ElapsedMinutes = _liftoffUtc is { } liftoff
+            ? TelemetryValue<double>.Calculated(Math.Round((now - liftoff).TotalMinutes, 1), now)
+            : TelemetryValue<double>.Unsupported(),
     };
+    }
 }
