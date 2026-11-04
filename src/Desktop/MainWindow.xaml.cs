@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _overlayServer.StateChanged += (_, _) => Dispatcher.BeginInvoke(UpdateOverlayStatus);
+        Loaded += OnLoaded;
         Closed += async (_, _) =>
         {
             if (_client is not null)
@@ -29,6 +30,23 @@ public partial class MainWindow : Window
 
             await _overlayServer.StopAsync();
         };
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        // Start the loopback-only overlay server automatically so OBS can connect
+        // without extra clicks. Creators can still stop it from the dashboard.
+        try
+        {
+            await _overlayServer.StartAsync();
+        }
+        catch (Exception ex)
+        {
+            OverlayStatusText.Text = "Failed";
+            OverlayClientsText.Text = ex.Message;
+        }
+
+        UpdateOverlayStatus();
     }
 
     // ----- Simulator source control -----

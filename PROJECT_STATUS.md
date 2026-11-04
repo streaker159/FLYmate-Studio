@@ -4,24 +4,30 @@ _Last updated: 2026-11-04_
 
 ## Completed
 
-- Development environment inspected (Windows 11, .NET 10 runtime present, winget present,
-  MSFS 2024 Microsoft Store edition detected).
-- Developer tooling installation (.NET 10 SDK, Git, Node.js LTS) via winget.
-- Repository skeleton created.
+- Development environment inspected (Windows 11, winget, MSFS 2024 Microsoft Store edition detected).
+- Developer tooling installed via winget: .NET SDK 10.0.403, Git 2.56, Node.js 26.13 LTS.
+- Repository initialised (Git, `.gitignore`, `.editorconfig`, docs).
+- **Phase 1 — Desktop foundation (verified working):**
+  - Solution `FlightStudio.slnx` with Core / SimConnectAdapter / LocalServer / Desktop / Tests projects.
+  - Core telemetry model with per-field availability states (Live/Calculated/Manual/Unsupported/Disconnected).
+  - Flight-phase engine with hysteresis and manual override.
+  - Mock telemetry source simulating a full 10-minute flight cycle (simulator-independent test mode).
+  - WPF dark-mode dashboard: simulator status, aircraft, phase, live telemetry, viewer-controls kill switch.
+  - Loopback-only overlay server (HTTP + WebSocket) with auto-start, diagnostics endpoint, copyable OBS URL.
+  - Transparent overlay page with auto-reconnect and stale-data indicator.
 
 ## In development
 
-- Phase 1 — Desktop foundation:
-  - Solution structure (`FlightStudio.sln`).
-  - Core telemetry model and mock telemetry source.
-  - Simulator connection service interface (`ISimulatorClient`).
-  - WPF application shell with connection-status dashboard.
-  - Local overlay server (ASP.NET Core, loopback-only) with transparent overlay page.
-  - Unit tests for the flight-phase engine and telemetry model.
+- Phase 0 feasibility items that require the MSFS 2024 SDK (SDK not yet installed).
 
 ## Tested
 
-- Nothing yet — tests are written alongside Phase 1 code and run with `dotnet test`.
+- `dotnet build` clean: 0 warnings, 0 errors.
+- `dotnet test`: **25/25 passing** — phase-engine classification + hysteresis + manual override,
+  telemetry availability semantics, mock flight profile, overlay server end-to-end
+  (HTTP diagnostics, page serving, WebSocket telemetry push).
+- Manual verification: app launched, mock flight streamed, overlay rendered live data
+  in a real browser (screenshot-verified: route panel, phase indicator, telemetry bar).
 
 ## Remaining (high level)
 
