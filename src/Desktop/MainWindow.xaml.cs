@@ -145,7 +145,7 @@ public partial class MainWindow : Window
         }
 
         double h = PreviewFrame.ActualWidth * _selOverlay.Height / _selOverlay.Width;
-        PreviewWeb.Height = Math.Clamp(h, 120, 520);
+        PreviewWeb.Height = Math.Clamp(h, 120, 330);
     }
 
     /// <summary>
@@ -808,7 +808,7 @@ public partial class MainWindow : Window
 
         var panel = new PanelConfig
         {
-            Name = System.IO.Path.GetFileNameWithoutExtension(file.DisplayName),
+            Name = "Logo",
             Kind = PanelKind.Image,
             ImageFile = file.StoredName,
             ImageWidthPx = 300,

@@ -120,34 +120,41 @@
                             <TextBlock DockPanel.Dock="Top" Text="Overlays" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
                                 <Button Content="＋ Add" Click="OnAddOverlay" Margin="0,0,8,0" Padding="10,6"/>
-                                <Button Content="Duplicate" Click="OnDuplicateOverlay" Margin="0,0,8,0" Padding="10,6"
+                                <Button Content="Duplicate" Click="OnDuplicateOverlay" Margin="0,0,8,0" Padding="8,6"
                                         Background="{StaticResource Brush.PanelBorder}"/>
-                                <Button Content="Delete" Click="OnDeleteOverlay" Padding="10,6"
+                                <Button Content="Delete" Click="OnDeleteOverlay" Padding="8,6"
                                         Background="{StaticResource Brush.Bad}"/>
                             </StackPanel>
                             <ListBox x:Name="OverlayList" SelectionChanged="OnOverlaySelected" BorderThickness="0"
-                                     Background="Transparent"/>
+                                     Background="Transparent"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                         </DockPanel>
                     </Border>
 
-                    <!-- Editor -->
-                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="EditorRoot">
+                    <!-- Editor: preview pinned on top, settings scroll below -->
+                    <Grid Grid.Column="1" x:Name="EditorRoot">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                            <!-- Live preview -->
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
-                                <DockPanel>
-                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                                        <TextBlock Text="Live preview" Style="{StaticResource MutedLabel}"/>
-                                        <TextBlock x:Name="PreviewHint" DockPanel.Dock="Right" HorizontalAlignment="Right"
-                                                   Text="updates as you edit" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"/>
-                                    </DockPanel>
-                                    <Border x:Name="PreviewFrame" CornerRadius="6" Background="#141A28" ClipToBounds="True"
-                                            SizeChanged="OnPreviewFrameSizeChanged">
-                                        <wv2:WebView2 x:Name="PreviewWeb" Height="250"/>
-                                    </Border>
+                        <!-- Live preview (never scrolls — the embedded web view must not overlap other UI) -->
+                        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="0,0,0,14">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <TextBlock Text="Live preview" Style="{StaticResource MutedLabel}"/>
+                                    <TextBlock x:Name="PreviewHint" DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                               Text="click to select · drag to move · corner handle to resize" FontSize="11" Foreground="{StaticResource Brush.TextMuted}"/>
                                 </DockPanel>
-                            </Border>
+                                <Border x:Name="PreviewFrame" CornerRadius="6" Background="#141A28" ClipToBounds="True"
+                                        SizeChanged="OnPreviewFrameSizeChanged">
+                                    <wv2:WebView2 x:Name="PreviewWeb" Height="230"/>
+                                </Border>
+                            </DockPanel>
+                        </Border>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
 
                             <!-- Overlay settings -->
                             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
@@ -196,14 +203,16 @@
 
                                     <DockPanel Grid.Column="0" Margin="0,0,16,0">
                                         <TextBlock DockPanel.Dock="Top" Text="Panels" Style="{StaticResource MutedLabel}" Margin="0,0,0,8"/>
-                                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
-                                            <Button Content="＋ Panel" Click="OnAddPanel" Margin="0,0,8,0" Padding="10,6"/>
-                                            <Button Content="＋ Image" Click="OnAddImagePanel" Margin="0,0,8,0" Padding="10,6"
+                                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                            <Button Content="＋ Panel" Click="OnAddPanel" Margin="0,0,8,8" Padding="10,6"/>
+                                            <Button Content="＋ Image" Click="OnAddImagePanel" Margin="0,0,8,8" Padding="10,6"
                                                     ToolTip="Add a logo or image to the overlay"/>
-                                            <Button Content="Delete" Click="OnDeletePanel" Padding="10,6" Background="{StaticResource Brush.Bad}"/>
-                                        </StackPanel>
+                                            <Button Content="Delete" Click="OnDeletePanel" Padding="10,6" Margin="0,0,0,8"
+                                                    Background="{StaticResource Brush.Bad}"/>
+                                        </WrapPanel>
                                         <ListBox x:Name="PanelList" SelectionChanged="OnPanelSelected" MinHeight="180"
-                                                 BorderThickness="0" Background="Transparent"/>
+                                                 BorderThickness="0" Background="Transparent"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                                     </DockPanel>
 
                                     <!-- Panel editor -->
@@ -328,8 +337,9 @@
                                         Background="{StaticResource Brush.Good}"/>
                             </DockPanel>
 
-                        </StackPanel>
-                    </ScrollViewer>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
                 </Grid>
             </TabItem>
         </TabControl>
