@@ -217,7 +217,17 @@
                                         </WrapPanel>
                                         <ListBox x:Name="PanelList" SelectionChanged="OnPanelSelected" MinHeight="180"
                                                  BorderThickness="0" Background="Transparent"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 PreviewMouseRightButtonDown="OnPanelListRightClick">
+                                            <ListBox.ContextMenu>
+                                                <ContextMenu>
+                                                    <MenuItem Header="⧉  Duplicate panel" Click="OnDuplicatePanel"/>
+                                                    <MenuItem Header="🖼  Change image…" Click="OnChooseImage"/>
+                                                    <Separator/>
+                                                    <MenuItem Header="🗑  Delete panel" Click="OnDeletePanel"/>
+                                                </ContextMenu>
+                                            </ListBox.ContextMenu>
+                                        </ListBox>
                                     </DockPanel>
 
                                     <!-- Panel editor -->

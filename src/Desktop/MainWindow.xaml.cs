@@ -825,10 +825,32 @@ public partial class MainWindow : Window
             Fields = ["indicatedAltitudeFeet", "indicatedAirspeedKnots"],
         };
         _selOverlay.Panels.Add(panel);
+        _configStore.Save();
 
         var item = new ListBoxItem { Content = panel.Name, Tag = panel };
         PanelList.Items.Add(item);
         PanelList.SelectedItem = item;
+        ScheduleLiveApply();
+    }
+
+    private void OnDuplicatePanel(object sender, RoutedEventArgs e)
+    {
+        if (_selOverlay is null || _selPanel is null)
+        {
+            return;
+        }
+
+        var copy = _selPanel.Clone();
+        copy.Name = $"{_selPanel.Name} copy";
+        copy.OffsetX += 20;
+        copy.OffsetY += 20;
+        _selOverlay.Panels.Add(copy);
+        _configStore.Save();
+
+        var item = new ListBoxItem { Content = copy.Name, Tag = copy };
+        PanelList.Items.Add(item);
+        PanelList.SelectedItem = item;
+        ScheduleLiveApply();
     }
 
     private void OnDeletePanel(object sender, RoutedEventArgs e)
@@ -840,7 +862,18 @@ public partial class MainWindow : Window
 
         _selOverlay.Panels.Remove(_selPanel);
         _selPanel = null;
+        _configStore.Save();
         LoadOverlayEditor();
+        ScheduleLiveApply();
+    }
+
+    /// <summary>Right-click selects the panel under the cursor before the menu opens.</summary>
+    private void OnPanelListRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (ItemsControl.ContainerFromElement(PanelList, (DependencyObject)e.OriginalSource) is ListBoxItem item)
+        {
+            item.IsSelected = true;
+        }
     }
 
     private void OnAddImagePanel(object sender, RoutedEventArgs e)
