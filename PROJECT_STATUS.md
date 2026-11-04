@@ -47,6 +47,19 @@ _Last updated: 2026-11-04_
     update feed URL pending a hosting decision (GitHub Releases recommended) — set
     `update-source.txt` or `UpdateService.DefaultUpdateUrl`.
 
+- **Phase 3/4 (continued) — Chat & Commands + cameras (verified working):**
+  - Twitch chat connection via official anonymous read-only IRC (channel name only, no login);
+    auto-reconnect, PING keepalive. Replies/YouTube arrive with OAuth account linking later.
+  - Command engine: unlimited custom commands (trigger/enable/cooldown), actions mapped to
+    an allow-list only (play sound pad, camera view 1–5); master kill switch (green
+    ENABLED / red DISABLED header button) + per-category sound/camera toggles.
+  - Camera views via settable CAMERA STATE through a cross-thread SimConnect action queue
+    (experimental; pilot always keeps manual control).
+  - FM Studio logo as application icon (exe, shortcuts, installer).
+  - Performance: preview uses static sample data + suspends its browser on other tabs;
+    measured ~0.7% CPU while serving overlays.
+  - **v0.2.0 released; one-click auto-update from v0.1.0 verified end-to-end on a real install.**
+
 ## In development
 
 - Phase 0 feasibility items that require the MSFS 2024 SDK (SDK not yet installed).
