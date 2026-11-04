@@ -419,12 +419,20 @@
 
   // ----- WebSocket -----
 
+  var hadOpen = false;
+
   function connect() {
     var ws = new WebSocket("ws://" + location.host + "/ws/telemetry");
 
     ws.onopen = function () {
       reconnectDelayMs = 1000;
       hideStatus();
+      // After a reconnect (e.g. FLYmate Studio restarted), the layout may have
+      // changed while we were disconnected — always re-fetch it.
+      if (hadOpen) {
+        loadConfig();
+      }
+      hadOpen = true;
     };
 
     ws.onmessage = function (ev) {
